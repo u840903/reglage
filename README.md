@@ -1,0 +1,92 @@
+**reglage** [reˈɡlɑːʂ] *noun* (Swedish): controls; the knobs, sliders and levers of a device.
+
+<hr />
+
+Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM
+
+```ts
+import { panel, folder, number, text, checkbox, button } from 'reglage';
+import { color, oklch } from 'reglage/color';
+
+const params = { speed: 1, label: 'hi', visible: true, tint: 'oklch(0.7 0.15 200)', reset() { params.speed = 1; } };
+
+const p = panel({ title: 'Scene' });
+number(p, params, 'speed', { min: 0, max: 5 }).onChange((v) => console.log(v));
+text(p, params, 'label');
+checkbox(p, params, 'visible').listen();
+button(p, params, 'reset');
+color(folder(p, 'Style'), params, 'tint', { spaces: [oklch] });
+```
+
+A ground-up take on [dat.gui](https://github.com/dataarts/dat.gui) with a new API: every control is a free function bound to `obj[key]`, and TypeScript checks that the key holds the right type. reglage is not published to npm yet.
+
+- **Only what you import ships.** A bundle with `panel` and `number` contains no code from the other controls or from culori, and the size budgets are checked on every run ([size check](https://github.com/u840903/reglage/blob/main/scripts/size.ts)).
+- **The page can't restyle it or catch its keys.** Page CSS reaches the panel only through `--reglage-*` variables, and typing in a panel field doesn't trigger the page's key handlers ([isolation tests](https://github.com/u840903/reglage/blob/main/test/isolation.test.ts), [panel tests](https://github.com/u840903/reglage/blob/main/test/panel.test.ts)).
+- **Colors keep their notation.** `oklch()`, `lab()`, `color(display-p3 …)`, hex, `rgb()` and more are written back in the notation they came in, and untouched values stay byte for byte ([format tests](https://github.com/u840903/reglage/blob/main/test/color-format.test.ts)).
+- **Tested in Chromium, Firefox and WebKit** ([test config](https://github.com/u840903/reglage/blob/main/vitest.config.ts)).
+
+## Usage
+
+### Panels and folders
+
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px) and `open`. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+
+### Controls
+
+| Function | Binds to | Notes |
+| :--- | :--- | :--- |
+| `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
+| `text(parent, obj, key, { label?, multiline? })` | `string` | `multiline` gives a textarea |
+| `checkbox(parent, obj, key, { label? })` | `boolean` | |
+| `button(parent, obj, key, { label? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending |
+| `select(parent, obj, key, { options, label? })` | any | `options` is an array, or a record of label to value |
+| `color(parent, obj, key, { spaces?, label? })` | color | From `reglage/color`; see below |
+
+Every control except `button` returns a handle:
+
+- `get()` and `set(value)`: read and write `obj[key]`. `set` updates the panel and fires no callbacks.
+- `onChange(cb)` fires on every input, and `onFinishChange(cb)` once when an edit is committed. Both return an unsubscribe function, and both fire only for user input.
+- `listen()` follows outside changes to `obj[key]` every animation frame, except while the user is typing in or dragging that control. `refresh()` does it once.
+- `disable(flag?)` and `dispose()`.
+
+A callback that throws is reported with `console.error` and doesn't stop the other callbacks.
+
+### Colors
+
+`color` accepts hex, named colors, `rgb()`, `hsl()`, `hwb()`, `0xRRGGBB` numbers and `{ r, g, b, a? }` objects. Pass more spaces to accept more notations: `lab`, `lch`, `oklab`, `oklch` and `displayP3`, or `allSpaces`. A value in a notation you didn't enable throws an error that names the space to pass.
+
+Edits are written back in the value's own notation, mapped into sRGB or P3 when that notation can't hold the color. Objects are changed in place with linear-sRGB channels, so a three.js `material.color` works as it is. The picker has a lightness and chroma area plus one slider per OKLCH channel.
+
+### Keyboard and styling
+
+Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
+
+Theme the panel with CSS variables on `:root` or on the host element: `--reglage-bg`, `--reglage-fg`, `--reglage-muted`, `--reglage-accent`, `--reglage-input-bg`, `--reglage-border`, `--reglage-radius`, `--reglage-font`, `--reglage-row-height` and `--reglage-width`.
+
+## Development
+
+Requires Node 22.18 or later and pnpm.
+
+```sh
+pnpm install
+pnpm exec playwright install chromium firefox webkit
+pnpm lint
+pnpm typecheck
+pnpm test              # browser tests in Chromium, Firefox and WebKit
+pnpm build
+pnpm size              # size budgets and tree-shaking fixtures
+pnpm check:boundaries
+pnpm check:pack        # installs the packed tarball into a scratch project
+pnpm e2e               # demo page test
+pnpm demo              # demo page on a local dev server
+```
+
+The design is in [docs/designs](https://github.com/u840903/reglage/blob/main/docs/designs/time-to-create-a-new-project-this-is-a.md). Report issues on [GitHub](https://github.com/u840903/reglage/issues).
+
+## Credits
+
+Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org).
+
+## License
+
+MIT. See [LICENSE](https://github.com/u840903/reglage/blob/main/LICENSE).

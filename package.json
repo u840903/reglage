@@ -1,7 +1,7 @@
 {
   "name": "reglage",
   "version": "0.1.0",
-  "description": "",
+  "description": "Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

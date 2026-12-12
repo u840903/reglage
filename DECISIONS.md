@@ -227,3 +227,10 @@ entries first.
 *   **Chosen:** Give the Firefox instance its own `playwright({ launchOptions: { env } })` provider with `MOZ_APP_DATA` set to a fresh `mkdtemp` directory
 *   **Source:** judgment
 *   **Why:** Playwright 1.66's Firefox 162 exits with "Could not find profile folder." on this macOS because it cannot resolve the user app-data folder; `MOZ_APP_DATA` overrides that lookup, keeps all three engines in the matrix, and does nothing on hosts where the lookup already works.
+
+## D33: How are the README, tagline and descriptions handled during an unattended run?
+*   **Phase / gate:** implement round 2 (pass), bruk readme and tagline skills
+*   **Options:** wait for the owner before committing the README; commit it on the PR branch and flag it for review in the PR
+*   **Chosen:** README.md and the package.json description are committed on the PR branch for review in the PR. The GitHub repo description is **not** set, because changing it is visible to everyone and needs the owner's OK. The proposed text is `[reˈɡlɑːʂ] · Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM`. The IPA `[reˈɡlɑːʂ]` is unverified.
+*   **Source:** judgment
+*   **Why:** verk does not stop to ask before the PR, and the unmerged branch is the review point. Nothing public changes until the owner merges.
