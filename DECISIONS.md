@@ -220,3 +220,10 @@ entries first.
 *   **Chosen:** Keep the listed entries and add `.vitest`
 *   **Source:** judgment
 *   **Why:** Vitest 5.1 writes failure screenshots to `.vitest/attachments/`, not `.vitest-attachments`.
+
+## D32: How does the Firefox test project start on hosts where Playwright's Firefox cannot find its profile folder?
+*   **Phase / gate:** implement round 2, `vitest.config.ts` Firefox launch (item 7, G8)
+*   **Options:** drop Firefox from the matrix; give the Firefox instance its own provider that sets `MOZ_APP_DATA` to a throwaway temp dir
+*   **Chosen:** Give the Firefox instance its own `playwright({ launchOptions: { env } })` provider with `MOZ_APP_DATA` set to a fresh `mkdtemp` directory
+*   **Source:** judgment
+*   **Why:** Playwright 1.66's Firefox 162 exits with "Could not find profile folder." on this macOS because it cannot resolve the user app-data folder; `MOZ_APP_DATA` overrides that lookup, keeps all three engines in the matrix, and does nothing on hosts where the lookup already works.
