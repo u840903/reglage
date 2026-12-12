@@ -2,9 +2,13 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none}
+const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-variant-numeric:tabular-nums}
 .rg-num:focus{cursor:text}
-.rg-widget>.rg-num.rg-short{flex:0 0 56px}`;
+.rg-widget>.rg-num.rg-short{flex:0 0 52px;text-align:right}
+.rg-range{flex:1;appearance:none;height:16px;background:0 0;cursor:pointer}
+.rg-range::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--a) 0 0) 0/var(--p,0%) 100% no-repeat,var(--f)}
+.rg-range::-moz-range-track{height:4px;border-radius:2px;background:var(--f)}
+.rg-range::-moz-range-progress{height:4px;border-radius:2px;background:var(--a)}`;
 
 export interface NumberOptions {
   min?: number;
@@ -79,7 +83,10 @@ export function number<T extends object, K extends KeysOf<T, number>>(
       const show = (v: number): void => {
         current = v;
         box.value = fmt(v);
-        if (range) range.value = String(clamp(v));
+        if (range && min !== undefined && max !== undefined) {
+          range.value = String(clamp(v));
+          range.style.setProperty('--p', `${((clamp(v) - min) / (max - min || 1)) * 100}%`);
+        }
       };
       const commit = (v: number, final: boolean): void => {
         show(v);
@@ -90,6 +97,7 @@ export function number<T extends object, K extends KeysOf<T, number>>(
         const r = document.createElement('input');
         range = r;
         r.type = 'range';
+        r.className = 'rg-range';
         r.min = String(min);
         r.max = String(max);
         r.step = String(step);

@@ -67,10 +67,10 @@ describe('panel', () => {
       text(p, { s: 'hi' }, 's');
       const label = q(p.root, '.rg-row label');
       const cs = getComputedStyle(label);
-      expect(cs.fontSize).toBe('12px');
+      expect(cs.fontSize).toBe('11.5px');
       expect(cs.color).not.toBe('rgb(255, 0, 0)');
       expect(cs.fontFamily).not.toBe('serif');
-      expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(260);
+      expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(280);
     } finally {
       style.remove();
     }

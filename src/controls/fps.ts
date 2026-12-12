@@ -2,9 +2,10 @@ import { adopt } from '../core/styles.js';
 import type { Container } from '../core/types.js';
 import { internals } from '../core/types.js';
 
-const CSS = `/*rg:fps*/.rg-fps{display:flex;flex-direction:column;gap:2px}
-.rg-fps output{font-variant-numeric:tabular-nums}
-.rg-fps canvas{display:block;width:100%;height:24px;color:var(--vippa-accent,#4c9eff)}`;
+const CSS = `/*rg:fps*/[data-control=fps]{align-items:flex-start;padding-top:6px;padding-bottom:6px}
+.rg-fps{flex-direction:column;align-items:stretch;gap:4px}
+.rg-fps output{font-variant-numeric:tabular-nums;text-align:right}
+.rg-fps canvas{display:block;width:100%;height:28px;border-radius:4px;background:var(--f);color:var(--a)}`;
 
 const WINDOW_MS = 500;
 const SAMPLES = 60;
@@ -33,8 +34,6 @@ export function fps(parent: Container, options: { label?: string } = {}): FpsMon
   const out = document.createElement('output');
   out.textContent = '– fps';
   const canvas = document.createElement('canvas');
-  canvas.width = SAMPLES * 2;
-  canvas.height = 24;
   widget.append(out, canvas);
   row.append(label, widget);
 
@@ -56,14 +55,30 @@ export function fps(parent: Container, options: { label?: string } = {}): FpsMon
   const draw = (): void => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const { width, height } = canvas;
-    const top = Math.max(60, ...history);
+    const scale = devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+    const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const top = Math.max(60, ...history) * 1.15;
+    const step = width / (SAMPLES - 1);
+    const x0 = width - (history.length - 1) * step;
+    const y = (v: number): number => height - (v / top) * height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = getComputedStyle(canvas).color;
-    history.forEach((v, i) => {
-      const h = Math.max(1, (v / top) * height);
-      ctx.fillRect(width - (history.length - i) * 2, height - h, 1, h);
-    });
+    if (history.length < 2) return;
+    ctx.beginPath();
+    for (const [i, v] of history.entries()) ctx.lineTo(x0 + i * step, y(v));
+    ctx.strokeStyle = ctx.fillStyle = getComputedStyle(canvas).color;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.lineTo(width, height);
+    ctx.lineTo(x0, height);
+    ctx.globalAlpha = 0.18;
+    ctx.fill();
+    ctx.globalAlpha = 1;
   };
 
   const flush = (now: number): void => {

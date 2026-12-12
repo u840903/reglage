@@ -6,10 +6,15 @@ export interface PanelOptions {
   title?: string;
   /** Element to append the panel to. Default `document.body`, placed fixed top-right. */
   container?: HTMLElement;
-  /** Width in px; sets `--vippa-width` on the host. Default 260. */
+  /** Width in px; sets `--vippa-width` on the host. Default 280. */
   width?: number;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
+  /**
+   * Shows a search field that filters controls by label and folder title. Default: shown once
+   * the panel holds 8 or more rows.
+   */
+  search?: boolean;
 }
 
 export interface Panel {

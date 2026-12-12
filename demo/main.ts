@@ -1,5 +1,5 @@
 import { color, oklch } from '../src/color.ts';
-import { button, checkbox, folder, number, panel, select, text } from '../src/index.ts';
+import { button, checkbox, folder, fps, number, panel, select, text } from '../src/index.ts';
 
 const params = {
   speed: 1,
@@ -23,6 +23,27 @@ select(p, params, 'shape', { options: ['circle', 'square'] });
 const style = folder(p, 'Style');
 color(style, params, 'tint', { spaces: [oklch] });
 button(p, params, 'reset');
+fps(p);
+
+// A larger set, to try search with many controls.
+const sim: Record<string, number> = {};
+for (const group of ['Emitter', 'Physics', 'Render']) {
+  const f = folder(p, group, { open: false });
+  for (const name of [
+    'rate',
+    'spread',
+    'lifetime',
+    'drag',
+    'gravity',
+    'noise',
+    'scale',
+    'opacity',
+  ]) {
+    const key = `${group.toLowerCase()} ${name}`;
+    sim[key] = 0.5;
+    number(f, sim, key, { min: 0, max: 1, label: name });
+  }
+}
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const readout = document.querySelector<HTMLParagraphElement>('#readout');
