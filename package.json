@@ -1,5 +1,5 @@
 {
-  "name": "reglage",
+  "name": "vippa",
   "version": "0.1.0",
   "description": "Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM",
   "keywords": [
@@ -17,11 +17,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/u840903/reglage.git"
+    "url": "git+https://github.com/u840903/vippa.git"
   },
-  "homepage": "https://github.com/u840903/reglage#readme",
+  "homepage": "https://github.com/u840903/vippa#readme",
   "bugs": {
-    "url": "https://github.com/u840903/reglage/issues"
+    "url": "https://github.com/u840903/vippa/issues"
   },
   "type": "module",
   "sideEffects": false,

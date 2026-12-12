@@ -4,7 +4,7 @@ import { button, checkbox, folder, number, panel, select, text } from '../src/in
 const params = {
   speed: 1,
   size: 40,
-  label: 'reglage',
+  label: 'vippa',
   visible: true,
   shape: 'circle',
   tint: 'oklch(0.7 0.15 200)',
@@ -14,7 +14,7 @@ const params = {
   },
 };
 
-const p = panel({ title: 'reglage demo' });
+const p = panel({ title: 'vippa demo' });
 number(p, params, 'speed', { min: 0, max: 5 });
 number(p, params, 'size');
 text(p, params, 'label');

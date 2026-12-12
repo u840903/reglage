@@ -5,7 +5,7 @@ import { makePanel, q } from './helpers.ts';
 describe('panel', () => {
   test('creates a host with an open shadow root and the base sheet adopted', () => {
     const p = makePanel();
-    expect(p.host.hasAttribute('data-reglage')).toBe(true);
+    expect(p.host.hasAttribute('data-vippa')).toBe(true);
     expect(p.host.shadowRoot).toBe(p.root);
     expect(p.root.mode).toBe('open');
     expect(p.root.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1);
@@ -76,15 +76,15 @@ describe('panel', () => {
     }
   });
 
-  test('--reglage-fg on the host sets the label color', () => {
+  test('--vippa-fg on the host sets the label color', () => {
     const p = makePanel();
     text(p, { s: 'hi' }, 's');
-    p.host.style.setProperty('--reglage-fg', 'rgb(0, 128, 0)');
-    p.host.style.setProperty('--reglage-muted', 'var(--reglage-fg)');
+    p.host.style.setProperty('--vippa-fg', 'rgb(0, 128, 0)');
+    p.host.style.setProperty('--vippa-muted', 'var(--vippa-fg)');
     expect(getComputedStyle(q(p.root, '.rg-row label')).color).toBe('rgb(0, 128, 0)');
   });
 
-  test('width option sets --reglage-width', () => {
+  test('width option sets --vippa-width', () => {
     const p = makePanel({ width: 300 });
     expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(300);
   });

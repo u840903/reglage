@@ -234,3 +234,10 @@ entries first.
 *   **Chosen:** README.md and the package.json description are committed on the PR branch for review in the PR. The GitHub repo description is **not** set, because changing it is visible to everyone and needs the owner's OK. The proposed text is `[reˈɡlɑːʂ] · Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM`. The IPA `[reˈɡlɑːʂ]` is unverified.
 *   **Source:** judgment
 *   **Why:** verk does not stop to ask before the PR, and the unmerged branch is the review point. Nothing public changes until the owner merges.
+
+## D34: What is the project called after npm refused `reglage`?
+*   **Phase / gate:** after the PR, first `npm publish` (owner decision)
+*   **Options:** publish as `@u840903/reglage`; ask npm support for an exception; rename the project
+*   **Chosen:** Rename to `vippa` [ˈvɪpːa], "to tip, rock or flip" (*vippbrytare*: toggle switch). The package, repo, CSS variables (`--vippa-*`), host attribute (`data-vippa`) and error prefix (`vippa:`) all change. The design doc and D1–D33 keep the old name as a record.
+*   **Source:** owner
+*   **Why:** npm refused `reglage` with 403 "Package name too similar to existing package replace". The owner chose a new unscoped name over a scoped one.

@@ -17,7 +17,7 @@ test('demo: slider, key isolation, text and button', async ({ page }) => {
   await label.press('End');
   await label.pressSequentially('wasd');
   await expect(lastKey).toHaveText('none');
-  await expect(readout).toContainText('"label":"reglagewasd"');
+  await expect(readout).toContainText('"label":"vippawasd"');
 
   await page.getByRole('button', { name: 'reset' }).click();
   await expect(readout).toContainText('"speed":1,');

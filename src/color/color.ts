@@ -49,11 +49,11 @@ export function color<T extends object, K extends KeysOf<T, ColorValue>>(
     const format = detectFormat(value);
     if (format && !enabled.has(format.notation)) {
       throw new Error(
-        `reglage: color ${describeValue(value)} needs the ${format.notation} space; pass it in { spaces }`,
+        `vippa: color ${describeValue(value)} needs the ${format.notation} space; pass it in { spaces }`,
       );
     }
     const parsed = format && parseValue(value as ColorValue, format);
-    if (!format || !parsed) throw new Error(`reglage: unsupported color ${describeValue(value)}`);
+    if (!format || !parsed) throw new Error(`vippa: unsupported color ${describeValue(value)}`);
     return [format, parsed];
   };
   let [format, current] = resolve(target[key]);

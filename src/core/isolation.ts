@@ -23,10 +23,10 @@ export function installKeyIsolation(root: ShadowRoot, signal: AbortSignal): void
   }
 }
 
-/** True when the event came from inside a reglage panel (any copy of the library). */
+/** True when the event came from inside a vippa panel (any copy of the library). */
 export function isFromPanel(event: Event): boolean {
   for (const node of event.composedPath()) {
-    if (node instanceof Element && node.hasAttribute('data-reglage')) return true;
+    if (node instanceof Element && node.hasAttribute('data-vippa')) return true;
   }
   return false;
 }

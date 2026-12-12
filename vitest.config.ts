@@ -9,7 +9,7 @@ import { defineConfig } from 'vitest/config';
 // MOZ_APP_DATA at a throwaway directory lets it start on every platform.
 const firefox = playwright({
   launchOptions: {
-    env: { ...process.env, MOZ_APP_DATA: mkdtempSync(join(tmpdir(), 'reglage-firefox-')) },
+    env: { ...process.env, MOZ_APP_DATA: mkdtempSync(join(tmpdir(), 'vippa-firefox-')) },
   },
 });
 

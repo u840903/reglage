@@ -11,7 +11,7 @@ describe('color', () => {
   test('a missing space throws needs the oklch space', () => {
     const p = makePanel();
     expect(() => color(p, { c: 'oklch(0.7 0.15 200)' }, 'c')).toThrow(
-      'reglage: color oklch(0.7 0.15 200) needs the oklch space; pass it in { spaces }',
+      'vippa: color oklch(0.7 0.15 200) needs the oklch space; pass it in { spaces }',
     );
     expect(() => color(p, { c: 'lab(50 20 -30)' }, 'c', { spaces: [oklch] })).toThrow(
       'needs the lab space',

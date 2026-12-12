@@ -1,14 +1,14 @@
-**reglage** [reˈɡlɑːʂ] *noun* (Swedish): controls; the knobs, sliders and levers of a device.
+**vippa** [ˈvɪpːa] *verb* (Swedish): to tip, rock or flip, as a seesaw or a switch does (*vippbrytare*: toggle switch).
 
 <hr />
 
 Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM
 
-[![CI](https://github.com/u840903/reglage/actions/workflows/ci.yml/badge.svg)](https://github.com/u840903/reglage/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/reglage)](https://www.npmjs.com/package/reglage)
+[![CI](https://github.com/u840903/vippa/actions/workflows/ci.yml/badge.svg)](https://github.com/u840903/vippa/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/vippa)](https://www.npmjs.com/package/vippa)
 
 ```ts
-import { panel, folder, number, text, checkbox, button } from 'reglage';
-import { color, oklch } from 'reglage/color';
+import { panel, folder, number, text, checkbox, button } from 'vippa';
+import { color, oklch } from 'vippa/color';
 
 const params = { speed: 1, label: 'hi', visible: true, tint: 'oklch(0.7 0.15 200)', reset() { params.speed = 1; } };
 
@@ -22,18 +22,18 @@ color(folder(p, 'Style'), params, 'tint', { spaces: [oklch] });
 
 A ground-up take on [dat.gui](https://github.com/dataarts/dat.gui) with a new API: every control is a free function bound to `obj[key]`, and TypeScript checks that the key holds the right type.
 
-- **Only what you import ships.** A bundle with `panel` and `number` contains no code from the other controls or from culori, and the size budgets are checked on every run ([size check](https://github.com/u840903/reglage/blob/main/scripts/size.ts)).
-- **The page can't restyle it or catch its keys.** Page CSS reaches the panel only through `--reglage-*` variables, and typing in a panel field doesn't trigger the page's key handlers ([isolation tests](https://github.com/u840903/reglage/blob/main/test/isolation.test.ts), [panel tests](https://github.com/u840903/reglage/blob/main/test/panel.test.ts)).
-- **Colors keep their notation.** `oklch()`, `lab()`, `color(display-p3 …)`, hex, `rgb()` and more are written back in the notation they came in, and untouched values stay byte for byte ([format tests](https://github.com/u840903/reglage/blob/main/test/color-format.test.ts)).
-- **Tested in Chromium, Firefox and WebKit** ([test config](https://github.com/u840903/reglage/blob/main/vitest.config.ts)).
+- **Only what you import ships.** A bundle with `panel` and `number` contains no code from the other controls or from culori, and the size budgets are checked on every run ([size check](https://github.com/u840903/vippa/blob/main/scripts/size.ts)).
+- **The page can't restyle it or catch its keys.** Page CSS reaches the panel only through `--vippa-*` variables, and typing in a panel field doesn't trigger the page's key handlers ([isolation tests](https://github.com/u840903/vippa/blob/main/test/isolation.test.ts), [panel tests](https://github.com/u840903/vippa/blob/main/test/panel.test.ts)).
+- **Colors keep their notation.** `oklch()`, `lab()`, `color(display-p3 …)`, hex, `rgb()` and more are written back in the notation they came in, and untouched values stay byte for byte ([format tests](https://github.com/u840903/vippa/blob/main/test/color-format.test.ts)).
+- **Tested in Chromium, Firefox and WebKit** ([test config](https://github.com/u840903/vippa/blob/main/vitest.config.ts)).
 
 ## Install
 
 ```sh
-pnpm add reglage
+pnpm add vippa
 ```
 
-`reglage/color` is part of the same package; culori is installed with it.
+`vippa/color` is part of the same package; culori is installed with it.
 
 ## Usage
 
@@ -50,7 +50,7 @@ pnpm add reglage
 | `checkbox(parent, obj, key, { label? })` | `boolean` | |
 | `button(parent, obj, key, { label? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending |
 | `select(parent, obj, key, { options, label? })` | any | `options` is an array, or a record of label to value |
-| `color(parent, obj, key, { spaces?, label? })` | color | From `reglage/color`; see below |
+| `color(parent, obj, key, { spaces?, label? })` | color | From `vippa/color`; see below |
 
 Every control except `button` returns a handle:
 
@@ -71,7 +71,7 @@ Edits are written back in the value's own notation, mapped into sRGB or P3 when 
 
 Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
 
-Theme the panel with CSS variables on `:root` or on the host element: `--reglage-bg`, `--reglage-fg`, `--reglage-muted`, `--reglage-accent`, `--reglage-input-bg`, `--reglage-border`, `--reglage-radius`, `--reglage-font`, `--reglage-row-height` and `--reglage-width`.
+Theme the panel with CSS variables on `:root` or on the host element: `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height` and `--vippa-width`.
 
 ## Development
 
@@ -91,9 +91,9 @@ pnpm e2e               # demo page test
 pnpm demo              # demo page on a local dev server
 ```
 
-CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/reglage/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/reglage/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.
+CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.
 
-The design is in [docs/designs](https://github.com/u840903/reglage/blob/main/docs/designs/time-to-create-a-new-project-this-is-a.md). Report issues on [GitHub](https://github.com/u840903/reglage/issues).
+The design (written while the project was called reglage) is in [docs/designs](https://github.com/u840903/vippa/blob/main/docs/designs/time-to-create-a-new-project-this-is-a.md). Report issues on [GitHub](https://github.com/u840903/vippa/issues).
 
 ## Credits
 
@@ -101,4 +101,4 @@ Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Da
 
 ## License
 
-MIT. See [LICENSE](https://github.com/u840903/reglage/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/u840903/vippa/blob/main/LICENSE).

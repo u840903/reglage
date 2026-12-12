@@ -59,7 +59,7 @@ describe('button', () => {
     const el = q<HTMLButtonElement>(button(p, obj, 'boom').element, 'button');
     el.click();
     expect(errors).toHaveBeenCalledTimes(1);
-    expect(errors.mock.calls[0]?.[0]).toBe('[reglage]');
+    expect(errors.mock.calls[0]?.[0]).toBe('[vippa]');
     el.click();
     expect(calls).toBe(2);
     expect(errors).toHaveBeenCalledTimes(1);
@@ -72,7 +72,7 @@ describe('button', () => {
     const el = q<HTMLButtonElement>(button(p, obj, 'fail').element, 'button');
     el.click();
     await new Promise((r) => setTimeout(r, 0));
-    expect(errors).toHaveBeenCalledWith('[reglage]', expect.any(Error));
+    expect(errors).toHaveBeenCalledWith('[vippa]', expect.any(Error));
     expect(el.disabled).toBe(false);
   });
 

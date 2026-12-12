@@ -6,7 +6,7 @@ export interface PanelOptions {
   title?: string;
   /** Element to append the panel to. Default `document.body`, placed fixed top-right. */
   container?: HTMLElement;
-  /** Width in px; sets `--reglage-width` on the host. Default 260. */
+  /** Width in px; sets `--vippa-width` on the host. Default 260. */
   width?: number;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
@@ -64,7 +64,7 @@ const registry = new WeakMap<Container, ContainerInternals>();
 
 export function internals(container: Container): ContainerInternals {
   const value = registry.get(container);
-  if (!value) throw new Error('reglage: not a panel or folder, or already disposed');
+  if (!value) throw new Error('vippa: not a panel or folder, or already disposed');
   return value;
 }
 
