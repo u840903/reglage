@@ -241,3 +241,17 @@ entries first.
 *   **Chosen:** Rename to `vippa` [ˈvɪpːa], "to tip, rock or flip" (*vippbrytare*: toggle switch). The package, repo, CSS variables (`--vippa-*`), host attribute (`data-vippa`) and error prefix (`vippa:`) all change. The design doc and D1–D33 keep the old name as a record.
 *   **Source:** owner
 *   **Why:** npm refused `reglage` with 403 "Package name too similar to existing package replace". The owner chose a new unscoped name over a scoped one.
+
+## D35: How do saving, copying and resetting work?
+*   **Phase / gate:** 0.2.0, feedback from an app moving off its own tweak panel (owner approved the proposal)
+*   **Options:** built-in Copy and Reset buttons; free functions the app wires to its own buttons
+*   **Chosen:** Free functions `persist`, `changes`, `reset` and a container-level `onFinishChange`, with no built-in buttons. Values are addressed by path (folder titles plus property name). `persist` restores without callbacks and saves only changed values. `reset` fires callbacks as a user edit. Duplicate paths throw. This replaces non-goal NG3 for save and load; named presets stay out.
+*   **Source:** owner
+*   **Why:** The app keeps control over layout and wording. Saving only changes lets new defaults in code take effect. Restoring without callbacks avoids rebuilding twice at startup.
+
+## D36: How does the FPS monitor measure?
+*   **Phase / gate:** 0.2.0, owner request "show fps in vippa"
+*   **Options:** count browser animation frames; require the app to call `tick()` every frame
+*   **Chosen:** Count animation frames by default; once the app calls `tick()`, count only its calls. Show the rate and the slowest frame of each 500 ms window, plus a 60-sample graph. A gap over 2 s (hidden tab) starts a new window instead of showing a dip.
+*   **Source:** judgment
+*   **Why:** Works with one line for apps that render every frame, and is still accurate for apps that render on demand.

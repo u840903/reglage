@@ -1,6 +1,6 @@
-import { createSection } from '../core/panel.js';
+import { createSection, emit } from '../core/panel.js';
 import { adopt } from '../core/styles.js';
-import type { Child, Container, Folder } from '../core/types.js';
+import type { Child, Container, FinishListener, Folder } from '../core/types.js';
 import { internals, setInternals } from '../core/types.js';
 
 const CSS = `/*rg:folder*/.rg-folder{margin:0 0 0 6px;border-left:1px solid var(--vippa-border,#3a3a3a)}
@@ -13,6 +13,7 @@ export function folder(parent: Container, title: string, options: { open?: boole
   adopt(root, 'folder', CSS);
   const controller = new AbortController();
   const children = new Set<Child>();
+  const finish = new Set<FinishListener>();
   const { details, body } = createSection('rg-folder', title, options.open ?? true);
 
   let disposed = false;
@@ -38,6 +39,12 @@ export function folder(parent: Container, title: string, options: { open?: boole
     signal: controller.signal,
     mount: (row) => body.append(row),
     children,
+    name: title,
+    finish,
+    finished(value, path) {
+      emit(finish, value, path);
+      parentInternals.finished(value, `${title}/${path}`);
+    },
   });
   parentInternals.children.add(handle);
   parentInternals.mount(details);

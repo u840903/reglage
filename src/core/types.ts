@@ -53,14 +53,44 @@ export interface Child {
   dispose(): void;
 }
 
+export type FinishListener = (value: unknown, path: string) => void;
+
 export interface ContainerInternals {
   readonly root: ShadowRoot;
   readonly signal: AbortSignal;
   mount(row: HTMLElement): void;
   readonly children: Set<Child>;
+  /** Folder title, or `''` for a panel. */
+  readonly name: string;
+  /** Listeners from the free `onFinishChange(container, cb)`. */
+  readonly finish: Set<FinishListener>;
+  /** Runs `finish` here and in every container above, with paths relative to each. */
+  finished(value: unknown, path: string): void;
+}
+
+/** What the state functions (`persist`, `changes`, `reset`) see of a value control. */
+export interface Entry {
+  readonly name: string;
+  /** The value the control was created with; objects are copied. */
+  readonly start: unknown;
+  read(): unknown;
+  snap(value: unknown): unknown;
+  /** Truthy, without throwing, when a stored value can be shown. */
+  accepts?(value: unknown): unknown;
+  /** Writes and shows `value` without callbacks. */
+  set(value: unknown): void;
+  /** Writes and shows `value` as a committed user edit. */
+  commit(value: unknown): void;
 }
 
 const registry = new WeakMap<Container, ContainerInternals>();
+
+/** Value controls, for the state functions. */
+export const entries: WeakMap<Child, Entry> = new WeakMap();
+
+export function sectionOf(child: Child): ContainerInternals | undefined {
+  return registry.get(child as Container);
+}
 
 export function internals(container: Container): ContainerInternals {
   const value = registry.get(container);

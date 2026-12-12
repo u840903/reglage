@@ -184,6 +184,7 @@ export function color<T extends object, K extends KeysOf<T, ColorValue>>(
         },
         isEditing: () => root.activeElement === field || !!picker?.isDragging(),
         snapshot,
+        accepts: resolve,
       };
     },
   );

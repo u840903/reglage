@@ -47,6 +47,7 @@ export function select<T extends object, K extends keyof T>(
           el.disabled = flag;
         },
         isEditing: () => false,
+        accepts: (value) => entries.some(([, v]) => Object.is(v, value)),
       };
     },
   );

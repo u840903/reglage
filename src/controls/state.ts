@@ -1,0 +1,110 @@
+import type { Container, ContainerInternals, Entry } from '../core/types.js';
+import { entries, internals, sectionOf } from '../core/types.js';
+
+/** Every value control under `section`, keyed by `Folder/…/key`, relative to `section`. */
+function walk(section: ContainerInternals, prefix = '', out = new Map<string, Entry>()) {
+  for (const child of section.children) {
+    const sub = sectionOf(child);
+    if (sub) {
+      walk(sub, `${prefix}${sub.name}/`, out);
+      continue;
+    }
+    const entry = entries.get(child);
+    if (!entry) continue;
+    const path = prefix + entry.name;
+    if (out.has(path)) throw new Error(`vippa: two controls share the path ${path}`);
+    out.set(path, entry);
+  }
+  return out;
+}
+
+const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
+const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
+
+/** Writes `value`, changing a color object in place, as a user edit or silently. */
+function load(e: Entry, value: unknown, user: boolean): void {
+  const current = e.read();
+  const next = current && typeof current === 'object' ? Object.assign(current, value) : value;
+  if (user) e.commit(next);
+  else e.set(next);
+}
+
+function accepts(e: Entry, value: unknown): boolean {
+  if (e.start && typeof e.start === 'object') {
+    const o = value as Record<string, unknown>;
+    if (!o || typeof o !== 'object' || !['r', 'g', 'b'].every((c) => typeof o[c] === 'number')) {
+      return false;
+    }
+  } else if (value === null || typeof value !== typeof e.start) {
+    return false;
+  }
+  try {
+    return !e.accepts || !!e.accepts(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Calls `cb(value, path)` after a committed user edit to any control inside `container`. */
+export function onFinishChange(
+  container: Container,
+  cb: (value: unknown, path: string) => void,
+): () => void {
+  const { finish } = internals(container);
+  finish.add(cb);
+  return () => finish.delete(cb);
+}
+
+/** The values that differ from the values their controls were created with, by path. */
+export function changes(container: Container): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [path, entry] of walk(internals(container))) {
+    if (changed(entry)) out[path] = copy(entry.read());
+  }
+  return out;
+}
+
+/** Puts every control back to the value it was created with, firing callbacks as a user edit. */
+export function reset(container: Container): void {
+  for (const entry of walk(internals(container)).values()) {
+    if (changed(entry)) load(entry, copy(entry.start), true);
+  }
+}
+
+export interface PersistOptions {
+  /** Storage key. */
+  key: string;
+  /** Default `localStorage`. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+}
+
+/**
+ * Restores saved values into the controls inside `container` (without callbacks), then saves
+ * `changes(container)` after every committed edit. Call it after adding the controls.
+ * Returns a function that stops saving.
+ */
+export function persist(container: Container, options: PersistOptions): () => void {
+  const section = internals(container);
+  const storage = options.storage ?? localStorage;
+  let saved: unknown = null;
+  try {
+    saved = JSON.parse(storage.getItem(options.key) ?? 'null');
+  } catch {
+    // Unreadable data is ignored and overwritten on the next save.
+  }
+  if (saved && typeof saved === 'object') {
+    const values = saved as Record<string, unknown>;
+    for (const [path, entry] of walk(section)) {
+      if (Object.hasOwn(values, path) && accepts(entry, values[path])) {
+        load(entry, values[path], false);
+      }
+    }
+  }
+  return onFinishChange(container, () => {
+    try {
+      storage.setItem(options.key, JSON.stringify(changes(container)));
+    } catch (error) {
+      console.error('[vippa]', error);
+    }
+  });
+}

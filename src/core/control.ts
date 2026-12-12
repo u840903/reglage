@@ -1,6 +1,6 @@
 import { unwatch, type Watched, watch } from './listen.js';
 import type { Container, Control } from './types.js';
-import { internals } from './types.js';
+import { entries, internals } from './types.js';
 
 export interface RenderContext<V> {
   readonly id: string;
@@ -18,6 +18,8 @@ export interface Renderer<V> {
   isEditing(): boolean;
   /** Value used to compare for change; defaults to the value itself. */
   snapshot?(value: V): unknown;
+  /** Whether a stored value can be shown (truthy, without throwing); defaults to true. */
+  accepts?(value: unknown): unknown;
 }
 
 export type Render<V> = (widget: HTMLElement, ctx: RenderContext<V>) => Renderer<V>;
@@ -82,27 +84,30 @@ export function createControl<V>(
   widget.className = 'rg-widget';
   row.append(widget);
 
+  const name = String(key);
   const changeCbs = new Set<(value: V) => void>();
   const finishCbs = new Set<(value: V) => void>();
   const initial = read();
 
+  const commit = (value: V, final: boolean): void => {
+    write(value);
+    shown = snap(value);
+    fire(changeCbs, value);
+    if (final) {
+      const s = shown;
+      if (!Object.is(s, lastFinal)) {
+        lastFinal = s;
+        fire(finishCbs, value);
+        parentInternals.finished(value, name);
+      }
+    }
+  };
   const renderer = render(widget, {
     id,
     root,
     signal,
     initial,
-    commit(value, final) {
-      write(value);
-      shown = snap(value);
-      fire(changeCbs, value);
-      if (final) {
-        const s = shown;
-        if (!Object.is(s, lastFinal)) {
-          lastFinal = s;
-          fire(finishCbs, value);
-        }
-      }
-    },
+    commit,
   });
   const snap = (value: V): unknown => (renderer.snapshot ? renderer.snapshot(value) : value);
   let shown = snap(initial);
@@ -168,6 +173,21 @@ export function createControl<V>(
       parentInternals.children.delete(handle);
     },
   };
+  if (kind !== 'button') {
+    entries.set(handle, {
+      name,
+      // Color objects are changed in place, so keep a copy of their channels.
+      start: initial && typeof initial === 'object' ? { ...initial } : initial,
+      read,
+      snap: snap as (value: unknown) => unknown,
+      accepts: renderer.accepts,
+      set: handle.set as (value: unknown) => void,
+      commit(value) {
+        renderer.update(value as V);
+        commit(value as V, true);
+      },
+    });
+  }
   parentInternals.children.add(handle);
   return handle;
 }

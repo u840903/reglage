@@ -1,6 +1,6 @@
 import { installKeyIsolation } from './isolation.js';
 import { adopt, BASE_CSS } from './styles.js';
-import type { Child, Panel, PanelOptions } from './types.js';
+import type { Child, FinishListener, Panel, PanelOptions } from './types.js';
 import { setInternals } from './types.js';
 
 /** Builds the `<details>` body shared by panels and folders. */
@@ -19,6 +19,17 @@ export function createSection(
   body.className = 'rg-children';
   details.append(summary, body);
   return { details, body };
+}
+
+/** Runs container-level `onFinishChange` listeners; a throwing listener is reported. */
+export function emit(listeners: Set<FinishListener>, value: unknown, path: string): void {
+  for (const cb of [...listeners]) {
+    try {
+      cb(value, path);
+    } catch (error) {
+      console.error('[vippa]', error);
+    }
+  }
 }
 
 /** Creates a panel in its own shadow root. */
@@ -65,7 +76,16 @@ export function panel(options: PanelOptions = {}): Panel {
       host.remove();
     },
   };
-  setInternals(handle, { root, signal, mount: (row) => body.append(row), children });
+  const finish = new Set<FinishListener>();
+  setInternals(handle, {
+    root,
+    signal,
+    mount: (row) => body.append(row),
+    children,
+    name: '',
+    finish,
+    finished: (value, path) => emit(finish, value, path),
+  });
   (options.container ?? document.body).append(host);
   return handle;
 }
