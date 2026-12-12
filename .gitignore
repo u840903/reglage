@@ -1,0 +1,9 @@
+node_modules
+dist
+test-results
+playwright-report
+test/__screenshots__
+.vitest-attachments
+*.tgz
+.tmp
+.vitest

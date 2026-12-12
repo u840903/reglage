@@ -171,3 +171,52 @@ entries first.
 *   **Chosen:** Fold `node-import` into `scripts/pack-check.ts`, which also type-checks a consumer file against the published `.d.ts`. Keep the Playwright demo test, since the brief asks for it. Declined: `reportError`, `--with-deps`, keeping `%`, `deg` and uppercase hex after an edit, and stacking logic for multiple panels.
 *   **Source:** judgment
 *   **Why:** It removes duplicate checks, and the declined items add complexity without a v1 need.
+
+## D25: How does `biome check .` pass without reformatting the frozen design doc?
+*   **Phase / gate:** implement round 1, lint configuration (item 9)
+*   **Options:** add `markdown.formatter.enabled: false` to `biome.json`; exclude `**/*.md` in `files.includes`; let Biome rewrite the Markdown files
+*   **Chosen:** `markdown.formatter.enabled: false`, with `files.includes` kept exactly as item 9 lists it
+*   **Source:** judgment
+*   **Why:** Biome 2.6 formats Markdown and flagged the design doc and DECISIONS.md, which must not be edited. Turning off only the Markdown formatter keeps every listed include and the recommended rules.
+
+## D26: Is `modeXyz65` registered in the base set?
+*   **Phase / gate:** implement round 1, color size budget (G3, item 21)
+*   **Options:** register it as the base-set list says; leave it out
+*   **Chosen:** Leave it out. The base set is `modeRgb`, `modeLrgb`, `modeHsl`, `modeHwb`, `modeOklab`, `modeOklch` and `modeP3`.
+*   **Source:** judgment
+*   **Why:** The doc defines the base set as the modes that parsing, display and `toGamut` need. `modeP3` converts to and from rgb directly, so `color(display-p3 …)` parsing and P3 mapping work without it (checked in Node and by the p3 tests). It cost about 330 gzip bytes in a budget that was over by about 300.
+
+## D27: Does gamut mapping call culori's `toGamut`, or a local copy of its algorithm?
+*   **Phase / gate:** implement round 1, color size budget (G3, Gamut rules)
+*   **Options:** culori `toGamut('rgb')` / `toGamut('p3')`; a local function implementing the same CSS Color 4 algorithm
+*   **Chosen:** A local `mapInto(color, dest)` in `src/color/format.ts`. In-gamut colors are converted directly. Others get a binary search on OKLCH chroma (precision 1e-4) that keeps the chroma once the clipped color is within deltaE OK 0.02, the same rule and JND culori's `toGamut` uses. Lightness at or past 0 or 1 gives black or white.
+*   **Source:** judgment
+*   **Why:** With culori's `toGamut` (it pulls in `clampGamut` and `differenceEuclidean`) the color cost was 12552 bytes against the 12288 budget, and trimming reglage's own code saved only tens of bytes. The local copy brings it to 12167 with the same mapping behavior.
+
+## D28: Which wins when the `#abc` + `#ff8800` test row conflicts with the hex serializer rule?
+*   **Phase / gate:** implement round 1, color-format tests (item 28)
+*   **Options:** the Serializers table (3- or 4-digit source plus repeating pairs gives the short form, so `#f80`); the test row (`#ff8800`)
+*   **Chosen:** The Serializers table and D6. The test checks `#abc` + `#ff8800` gives `#f80`, and `#abc` + `#ff8801` gives `#ff8801` for the long form.
+*   **Source:** judgment
+*   **Why:** `ff`, `88` and `00` all repeat, so the row contradicts the normative rule and the `#ffbbcc` gives `#fbc` row. No reading satisfies both, and the table is the stated contract.
+
+## D29: What does the color text field show for number and object values?
+*   **Phase / gate:** implement round 1, color control (Picker UI)
+*   **Options:** `0xRRGGBB` and JSON; sRGB hex
+*   **Chosen:** sRGB hex (`#rrggbb`, or `#rrggbbaa` when the object has `a`). Strings are shown as written.
+*   **Source:** judgment
+*   **Why:** The field only accepts typed CSS notations, so the shown text can be edited and typed back. The written value still follows the bound notation.
+
+## D30: What does the internal control factory pass beyond the documented context?
+*   **Phase / gate:** implement round 1, control factory (item 17)
+*   **Options:** exactly `{ id, root, signal, commit }`; add what renderers need
+*   **Chosen:** The context also has `initial` (the bound value at creation, used for the number default step). A renderer may return `snapshot(value)`, which the factory uses for the "differs from shown" and `lastFinal` comparisons. Color uses it so in-place object edits compare by channels. Panels and folders keep child handles directly in `children`.
+*   **Source:** judgment
+*   **Why:** An object changed in place is always `Object.is` equal to itself, so `onFinishChange` and outside-change detection need a value-based comparison.
+
+## D31: Where do Vitest attachments go in `.gitignore`?
+*   **Phase / gate:** implement round 1, ignore list (item 9)
+*   **Options:** only `.vitest-attachments` as listed; also `.vitest`
+*   **Chosen:** Keep the listed entries and add `.vitest`
+*   **Source:** judgment
+*   **Why:** Vitest 5.1 writes failure screenshots to `.vitest/attachments/`, not `.vitest-attachments`.

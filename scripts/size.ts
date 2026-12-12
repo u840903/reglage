@@ -1,0 +1,83 @@
+// Size and tree-shake check: bundles each fixture with culori included and measures gzip size.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { build, type Rolldown } from 'vite';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MARKERS = ['number', 'text', 'checkbox', 'button', 'select', 'folder', 'color'];
+
+interface Measure {
+  raw: number;
+  gzip: number;
+  code: string;
+}
+
+async function measure(name: string): Promise<Measure> {
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    root,
+    build: {
+      write: false,
+      minify: true,
+      modulePreload: false,
+      rolldownOptions: {
+        input: path.join(root, 'test/fixtures', `${name}.ts`),
+        preserveEntrySignatures: 'exports-only',
+      },
+    },
+  });
+  const outputs = (Array.isArray(result) ? result : [result]) as Rolldown.RolldownOutput[];
+  let raw = 0;
+  let gzip = 0;
+  let code = '';
+  for (const out of outputs) {
+    for (const chunk of out.output) {
+      if (chunk.type !== 'chunk') continue;
+      const buf = Buffer.from(chunk.code);
+      raw += buf.length;
+      gzip += gzipSync(buf, { level: 9 }).length;
+      code += chunk.code;
+    }
+  }
+  return { raw, gzip, code };
+}
+
+const names = ['empty', 'panel-only', 'panel-number', 'basic', 'color-all'];
+const results = new Map<string, Measure>();
+for (const name of names) results.set(name, await measure(name));
+
+console.table(
+  names.map((name) => {
+    const m = results.get(name) as Measure;
+    return { fixture: name, bytes: m.raw, gzip: m.gzip };
+  }),
+);
+
+const failures: string[] = [];
+const get = (name: string): Measure => results.get(name) as Measure;
+
+if (get('empty').raw >= 100) failures.push(`empty is ${get('empty').raw} bytes, expected < 100`);
+
+const pn = get('panel-number').code;
+if (!pn.includes('/*rg:number*/')) failures.push('panel-number lacks the /*rg:number*/ marker');
+for (const kind of MARKERS) {
+  if (kind !== 'number' && pn.includes(`/*rg:${kind}*/`)) {
+    failures.push(`panel-number contains /*rg:${kind}*/`);
+  }
+}
+for (const word of ['oklab', 'lrgb']) {
+  if (pn.includes(word)) failures.push(`panel-number contains culori code (${word})`);
+}
+
+if (get('basic').gzip > 6144) failures.push(`basic is ${get('basic').gzip} B gzip, budget 6144`);
+const colorCost = get('color-all').gzip - get('panel-only').gzip;
+console.log(`color cost over panel: ${colorCost} B gzip (budget 12288)`);
+if (colorCost > 12288) failures.push(`color adds ${colorCost} B gzip, budget 12288`);
+
+if (failures.length > 0) {
+  for (const f of failures) console.error(`FAIL: ${f}`);
+  process.exit(1);
+}
+console.log('size: ok');
