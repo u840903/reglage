@@ -4,6 +4,8 @@
 
 Tree-shakable panel for tweaking values live in the browser, isolated in Shadow DOM
 
+[![CI](https://github.com/u840903/reglage/actions/workflows/ci.yml/badge.svg)](https://github.com/u840903/reglage/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/reglage)](https://www.npmjs.com/package/reglage)
+
 ```ts
 import { panel, folder, number, text, checkbox, button } from 'reglage';
 import { color, oklch } from 'reglage/color';
@@ -18,12 +20,20 @@ button(p, params, 'reset');
 color(folder(p, 'Style'), params, 'tint', { spaces: [oklch] });
 ```
 
-A ground-up take on [dat.gui](https://github.com/dataarts/dat.gui) with a new API: every control is a free function bound to `obj[key]`, and TypeScript checks that the key holds the right type. reglage is not published to npm yet.
+A ground-up take on [dat.gui](https://github.com/dataarts/dat.gui) with a new API: every control is a free function bound to `obj[key]`, and TypeScript checks that the key holds the right type.
 
 - **Only what you import ships.** A bundle with `panel` and `number` contains no code from the other controls or from culori, and the size budgets are checked on every run ([size check](https://github.com/u840903/reglage/blob/main/scripts/size.ts)).
 - **The page can't restyle it or catch its keys.** Page CSS reaches the panel only through `--reglage-*` variables, and typing in a panel field doesn't trigger the page's key handlers ([isolation tests](https://github.com/u840903/reglage/blob/main/test/isolation.test.ts), [panel tests](https://github.com/u840903/reglage/blob/main/test/panel.test.ts)).
 - **Colors keep their notation.** `oklch()`, `lab()`, `color(display-p3 …)`, hex, `rgb()` and more are written back in the notation they came in, and untouched values stay byte for byte ([format tests](https://github.com/u840903/reglage/blob/main/test/color-format.test.ts)).
 - **Tested in Chromium, Firefox and WebKit** ([test config](https://github.com/u840903/reglage/blob/main/vitest.config.ts)).
+
+## Install
+
+```sh
+pnpm add reglage
+```
+
+`reglage/color` is part of the same package; culori is installed with it.
 
 ## Usage
 
@@ -80,6 +90,8 @@ pnpm check:pack        # installs the packed tarball into a scratch project
 pnpm e2e               # demo page test
 pnpm demo              # demo page on a local dev server
 ```
+
+CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/reglage/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/reglage/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.
 
 The design is in [docs/designs](https://github.com/u840903/reglage/blob/main/docs/designs/time-to-create-a-new-project-this-is-a.md). Report issues on [GitHub](https://github.com/u840903/reglage/issues).
 
