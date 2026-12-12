@@ -112,15 +112,15 @@ describe('color format round trip', () => {
 
   test('malformed input throws unsupported color', () => {
     const p = makePanel();
-    expect(() => color(p, { c: 'rgb(1 2' }, 'c')).toThrow('reglage: unsupported color rgb(1 2');
+    expect(() => color(p, { c: 'rgb(1 2' }, 'c')).toThrow('vippa: unsupported color rgb(1 2');
     expect(() => color(p, { c: '#ggg' }, 'c')).toThrow('unsupported color');
-    expect(() => color(p, { c: 0x1000000 }, 'c')).toThrow('reglage: unsupported color 0x1000000');
+    expect(() => color(p, { c: 0x1000000 }, 'c')).toThrow('vippa: unsupported color 0x1000000');
   });
 
   test('transparent throws unsupported color', () => {
     const p = makePanel();
     expect(() => color(p, { c: 'transparent' }, 'c')).toThrow(
-      'reglage: unsupported color transparent',
+      'vippa: unsupported color transparent',
     );
   });
 });

@@ -24,7 +24,7 @@ export function createSection(
 /** Creates a panel in its own shadow root. */
 export function panel(options: PanelOptions = {}): Panel {
   const host = document.createElement('div');
-  host.setAttribute('data-reglage', '');
+  host.setAttribute('data-vippa', '');
   const root = host.attachShadow({ mode: 'open' });
   adopt(root, 'base', BASE_CSS);
   const controller = new AbortController();
@@ -44,7 +44,7 @@ export function panel(options: PanelOptions = {}): Panel {
     host.style.setProperty('z-index', '2147483000');
     details.classList.add('rg-fixed');
   }
-  if (options.width !== undefined) host.style.setProperty('--reglage-width', `${options.width}px`);
+  if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);
   installKeyIsolation(root, signal);
 
   let disposed = false;

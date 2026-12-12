@@ -3,7 +3,7 @@ import { adopt } from '../core/styles.js';
 import type { Child, Container, Folder } from '../core/types.js';
 import { internals, setInternals } from '../core/types.js';
 
-const CSS = `/*rg:folder*/.rg-folder{margin:0 0 0 6px;border-left:1px solid var(--reglage-border,#3a3a3a)}
+const CSS = `/*rg:folder*/.rg-folder{margin:0 0 0 6px;border-left:1px solid var(--vippa-border,#3a3a3a)}
 .rg-folder>summary{font-weight:500}`;
 
 /** Creates a collapsible group inside `parent`. */

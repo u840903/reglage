@@ -12,7 +12,7 @@ function run(cmd: string, args: string[], cwd: string): string {
   return execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'reglage-pack-'));
+const dir = mkdtempSync(path.join(os.tmpdir(), 'vippa-pack-'));
 let failed = false;
 try {
   run('pnpm', ['build'], root);
@@ -27,14 +27,14 @@ try {
   mkdirSync(consumer);
   writeFileSync(
     path.join(consumer, 'package.json'),
-    JSON.stringify({ type: 'module', dependencies: { reglage: `file:${tarball}` } }, null, 2),
+    JSON.stringify({ type: 'module', dependencies: { vippa: `file:${tarball}` } }, null, 2),
   );
   run('pnpm', ['install', '--ignore-workspace'], consumer);
 
   const smoke = `
 import assert from 'node:assert/strict';
-const core = await import('reglage');
-const color = await import('reglage/color');
+const core = await import('vippa');
+const color = await import('vippa/color');
 for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'isFromPanel']) {
   assert.equal(typeof core[name], 'function', name + ' is a function');
 }
@@ -48,8 +48,8 @@ console.log('node import: ok');
 
   writeFileSync(
     path.join(consumer, 'check.ts'),
-    `import { number, panel } from 'reglage';
-import { color, oklch } from 'reglage/color';
+    `import { number, panel } from 'vippa';
+import { color, oklch } from 'vippa/color';
 
 number(panel(), { a: 1 }, 'a');
 color(panel(), { c: '#fff' }, 'c', { spaces: [oklch] });

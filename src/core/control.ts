@@ -32,7 +32,7 @@ export function nextId(root: ShadowRoot): string {
 }
 
 export function report(error: unknown): void {
-  console.error('[reglage]', error);
+  console.error('[vippa]', error);
 }
 
 function fire<V>(callbacks: Set<(value: V) => void>, value: V): void {

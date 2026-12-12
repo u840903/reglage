@@ -18,7 +18,7 @@ describe('callbacks', () => {
     c.onChange(second);
     q<HTMLInputElement>(c.element, 'input').click();
     expect(second).toHaveBeenCalledWith(true);
-    expect(errors).toHaveBeenCalledWith('[reglage]', expect.any(Error));
+    expect(errors).toHaveBeenCalledWith('[vippa]', expect.any(Error));
   });
 
   test('unsubscribe works', () => {
@@ -40,7 +40,7 @@ describe('callbacks', () => {
     const c = checkbox(p, obj, 'b');
     expect(() => q<HTMLInputElement>(c.element, 'input').click()).not.toThrow();
     expect(obj.b).toBe(false);
-    expect(errors).toHaveBeenCalledWith('[reglage]', expect.any(TypeError));
+    expect(errors).toHaveBeenCalledWith('[vippa]', expect.any(TypeError));
     expect(() => c.set(true)).not.toThrow();
   });
 

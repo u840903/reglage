@@ -2,7 +2,7 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:checkbox*/input[type=checkbox]{accent-color:var(--reglage-accent,#4c9eff)}`;
+const CSS = `/*rg:checkbox*/input[type=checkbox]{accent-color:var(--vippa-accent,#4c9eff)}`;
 
 /** A checkbox bound to a boolean. */
 export function checkbox<T extends object, K extends KeysOf<T, boolean>>(
