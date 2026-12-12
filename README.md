@@ -61,6 +61,37 @@ Every control except `button` returns a handle:
 
 A callback that throws is reported with `console.error` and doesn't stop the other callbacks.
 
+### Saving, resetting and copying
+
+These free functions work on a panel or a folder, and address each control by its path: the folder titles and the property name, such as `Maze/width`.
+
+```ts
+import { button, changes, folder, number, onFinishChange, persist, reset } from 'vippa';
+
+const maze = folder(p, 'Maze');
+number(maze, settings, 'width', { min: 4, max: 64, step: 1 });
+number(maze, settings, 'height', { min: 4, max: 64, step: 1 });
+
+persist(p, { key: 'my-app-tweaks' });   // restore saved values now, save after every edit
+onFinishChange(maze, () => rebuildMaze());
+
+button(p, {
+  copy: () => navigator.clipboard.writeText(JSON.stringify(changes(p), null, 2)),
+}, 'copy', { label: 'Copy changes' });
+button(p, { all: () => reset(p) }, 'all', { label: 'Reset all' });
+```
+
+- `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
+- `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
+- `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.
+- `onFinishChange(container, cb)` calls `cb(value, path)` once per committed edit to any control inside, with the path relative to that container. It returns an unsubscribe function.
+
+Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
+
+### Frame rate
+
+`fps(parent, { label? })` shows frames per second, the slowest frame of each half second, and a graph of the last 30 seconds. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+
 ### Colors
 
 `color` accepts hex, named colors, `rgb()`, `hsl()`, `hwb()`, `0xRRGGBB` numbers and `{ r, g, b, a? }` objects. Pass more spaces to accept more notations: `lab`, `lch`, `oklab`, `oklch` and `displayP3`, or `allSpaces`. A value in a notation you didn't enable throws an error that names the space to pass.

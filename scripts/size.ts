@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { build, type Rolldown } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARKERS = ['number', 'text', 'checkbox', 'button', 'select', 'folder', 'color'];
+const MARKERS = ['number', 'text', 'checkbox', 'button', 'select', 'folder', 'color', 'fps'];
 
 interface Measure {
   raw: number;
@@ -44,7 +44,7 @@ async function measure(name: string): Promise<Measure> {
   return { raw, gzip, code };
 }
 
-const names = ['empty', 'panel-only', 'panel-number', 'basic', 'color-all'];
+const names = ['empty', 'panel-only', 'panel-number', 'basic', 'color-all', 'extras'];
 const results = new Map<string, Measure>();
 for (const name of names) results.set(name, await measure(name));
 
@@ -67,10 +67,14 @@ for (const kind of MARKERS) {
     failures.push(`panel-number contains /*rg:${kind}*/`);
   }
 }
+if (pn.includes('share the path')) failures.push('panel-number contains the state functions');
 for (const word of ['oklab', 'lrgb']) {
   if (pn.includes(word)) failures.push(`panel-number contains culori code (${word})`);
 }
 
+const extrasCost = get('extras').gzip - get('panel-number').gzip;
+console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 2048)`);
+if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
 if (get('basic').gzip > 6144) failures.push(`basic is ${get('basic').gzip} B gzip, budget 6144`);
 const colorCost = get('color-all').gzip - get('panel-only').gzip;
 console.log(`color cost over panel: ${colorCost} B gzip (budget 12288)`);

@@ -199,6 +199,7 @@ export function number<T extends object, K extends KeysOf<T, number>>(
           if (range) range.disabled = flag;
         },
         isEditing: () => dragging || ctx.root.activeElement === box,
+        accepts: (value) => Number.isFinite(value),
       };
     },
   );
