@@ -1,0 +1,56 @@
+import { color, oklch } from '../src/color.ts';
+import { button, checkbox, folder, number, panel, select, text } from '../src/index.ts';
+
+const params = {
+  speed: 1,
+  size: 40,
+  label: 'reglage',
+  visible: true,
+  shape: 'circle',
+  tint: 'oklch(0.7 0.15 200)',
+  reset() {
+    params.speed = 1;
+    p.refresh();
+  },
+};
+
+const p = panel({ title: 'reglage demo' });
+number(p, params, 'speed', { min: 0, max: 5 });
+number(p, params, 'size');
+text(p, params, 'label');
+checkbox(p, params, 'visible');
+select(p, params, 'shape', { options: ['circle', 'square'] });
+const style = folder(p, 'Style');
+color(style, params, 'tint', { spaces: [oklch] });
+button(p, params, 'reset');
+
+const canvas = document.querySelector<HTMLCanvasElement>('#stage');
+const readout = document.querySelector<HTMLParagraphElement>('#readout');
+const lastKey = document.querySelector<HTMLSpanElement>('#lastkey');
+const g = canvas?.getContext('2d');
+
+window.addEventListener('keydown', (event) => {
+  if (lastKey) lastKey.textContent = event.key;
+});
+
+let angle = 0;
+function frame(): void {
+  angle += params.speed * 0.02;
+  if (canvas && g) {
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    if (params.visible) {
+      const x = canvas.width / 2 + Math.cos(angle) * 100;
+      const y = canvas.height / 2 + Math.sin(angle) * 100;
+      g.fillStyle = params.tint;
+      g.beginPath();
+      if (params.shape === 'circle') g.arc(x, y, params.size / 2, 0, Math.PI * 2);
+      else g.rect(x - params.size / 2, y - params.size / 2, params.size, params.size);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.fillText(params.label, x - params.size / 2, y + params.size / 2 + 14);
+    }
+  }
+  if (readout) readout.textContent = JSON.stringify(params);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

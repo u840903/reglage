@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>reglage demo</title>
+    <style>
+      body { margin: 0; font: 14px system-ui, sans-serif; background: #111; color: #ddd; }
+      main { padding: 16px; }
+      canvas { display: block; background: #000; }
+      p { font-family: ui-monospace, monospace; word-break: break-all; max-width: 640px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="stage" width="480" height="320"></canvas>
+      <p id="readout"></p>
+      <p>Last page key: <span id="lastkey">none</span></p>
+      <input id="page-input" placeholder="page input (outside the panel)" />
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
