@@ -20,9 +20,9 @@ const CSS =
   '.rg-picker{flex:0 0 100%;display:grid;gap:6px}' +
   '.rg-picker[hidden]{display:none}' +
   '.rg-area{position:relative}' +
-  'canvas{display:block;width:100%;touch-action:none}' +
+  'canvas{display:block;width:100%;height:96px;touch-action:none}' +
   '.rg-handle{position:absolute;width:8px;height:8px;margin:-5px;border:1px solid #fff;border-radius:50%;pointer-events:none}' +
-  '.rg-picker input{appearance:none;height:10px;background:var(--rg-track)}';
+  '.rg-picker input{appearance:none;height:8px;background:var(--rg-track)}';
 
 const snapshot = (v: unknown): unknown => {
   const o = v as Record<string, unknown>;

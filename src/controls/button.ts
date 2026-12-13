@@ -2,7 +2,7 @@ import { createControl, report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;font-weight:500;transition:filter .15s}
+const CSS = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
 .rg-btn:hover{filter:brightness(1.25)}
 .rg-btn:disabled{opacity:.5;cursor:default}`;
 

@@ -2,7 +2,9 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:text*/textarea{resize:vertical;min-height:4em;height:auto;padding:4px 7px}`;
+const CSS = `/*rg:text*/textarea{resize:vertical;min-height:4em;height:auto;padding:4px 7px;line-height:1.4}
+[data-control=text]:has(textarea){align-items:flex-start}
+[data-control=text]:has(textarea)>label{padding-top:4px}`;
 
 /** A text field, or a textarea when `multiline` is set. */
 export function text<T extends object, K extends KeysOf<T, string>>(
