@@ -8,7 +8,7 @@ const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;display:flex;gap
 .rg-actions button{flex:1;height:24px;padding:0 8px;border:0;border-radius:5px;background:var(--f);font-weight:500;cursor:pointer}
 .rg-actions button:hover:not(:disabled){filter:brightness(1.25)}
 .rg-actions button:disabled{opacity:.4;cursor:default}
-.rg-actions .rg-primary:not(:disabled){background:var(--a);color:#1c1c1e}
+.rg-actions .rg-primary:not(:disabled){background:var(--a);color:var(--bg)}
 .rg-undo{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:0 0;color:var(--mu);cursor:pointer;transition:color .15s,background .15s}
 .rg-undo svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .rg-undo:hover:not(:disabled){color:var(--fg);background:var(--f)}

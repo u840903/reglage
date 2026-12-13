@@ -5,7 +5,7 @@ import type { Container, Control, KeysOf } from '../core/types.js';
 const CSS = `/*rg:checkbox*/input[type=checkbox]{appearance:none;position:relative;width:26px;height:15px;border-radius:8px;background:var(--f);cursor:pointer;transition:background .15s}
 input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--mu);transition:translate .15s,background .15s}
 input[type=checkbox]:checked{background:var(--a)}
-input[type=checkbox]:checked::before{translate:11px;background:#1c1c1e}`;
+input[type=checkbox]:checked::before{translate:11px;background:var(--bg)}`;
 
 /** A checkbox bound to a boolean. */
 export function checkbox<T extends object, K extends KeysOf<T, boolean>>(
