@@ -1,0 +1,47 @@
+name: Screenshot
+
+# Retakes the README screenshot when the panel's look or the example changes on main,
+# and commits it if the picture changed. Pushes made with GITHUB_TOKEN don't start
+# other workflows, so the commit doesn't trigger this again.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "examples/**"
+      - "scripts/screenshot.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshot
+  cancel-in-progress: true
+
+jobs:
+  screenshot:
+    # macOS, so the panel is drawn in the same system font (SF) as on a Mac.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium
+      - run: pnpm screenshot
+      - name: Commit the screenshot if it changed
+        run: |
+          git add docs/screenshot.jpg
+          if git diff --cached --quiet; then
+            echo "Screenshot unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Update README screenshot"
+          git push

@@ -53,7 +53,8 @@
     "e2e": "playwright test",
     "examples": "vite --config examples/vite.config.ts",
     "check:pack": "node scripts/pack-check.ts",
-    "check:boundaries": "node scripts/boundaries.ts"
+    "check:boundaries": "node scripts/boundaries.ts",
+    "screenshot": "node scripts/screenshot.ts"
   },
   "dependencies": {
     "culori": "^4.0.2"
