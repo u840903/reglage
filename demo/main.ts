@@ -23,7 +23,6 @@ select(p, params, 'shape', { options: ['circle', 'square'] });
 const style = folder(p, 'Style');
 color(style, params, 'tint', { spaces: [oklch] });
 button(p, params, 'reset');
-fps(p);
 
 // A larger set, to try search with many controls.
 const sim: Record<string, number> = {};
@@ -44,6 +43,8 @@ for (const group of ['Emitter', 'Physics', 'Render']) {
     number(f, sim, key, { min: 0, max: 1, label: name });
   }
 }
+
+fps(p);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const readout = document.querySelector<HTMLParagraphElement>('#readout');

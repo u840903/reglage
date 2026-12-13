@@ -90,7 +90,7 @@ Two controls on the same path (the same key in one folder, or two folders with t
 
 ### Frame rate
 
-`fps(parent, { label? })` shows frames per second, the slowest frame of each half second, and a graph of the last 30 seconds. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+`fps(parent, { label?, open? })` adds its own collapsible section (titled "FPS" by default) showing the current frame rate and the average, lowest and highest rate of the last 30 seconds, above a full-width graph of that period. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
 
 ### Colors
 
