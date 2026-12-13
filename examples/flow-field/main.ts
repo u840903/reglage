@@ -151,6 +151,9 @@ const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 
 // --- Panel ---------------------------------------------------------------
 applyPalette(); // the starting palette's colors are the controls' starting values
+// ?particles=5000 starts with fewer particles, for slow machines and the page test.
+const asked = Number(new URLSearchParams(location.search).get('particles'));
+if (asked > 0) state.particles = Math.min(Math.max(Math.round(asked / 1000) * 1000, 1000), MAX);
 const p = panel({ title: 'Controls', icon: icon(SlidersHorizontal) });
 search(p);
 const general = folder(p, 'General', { open: false, icon: icon(Settings) });
