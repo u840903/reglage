@@ -42,8 +42,8 @@ const state = {
   mode: 'flow' as Mode,
   // Caption
   showCaption: true,
-  title: 'Flow field',
-  credit: "After Tyler Hobbs's Flow Fields",
+  title: 'Inspiration',
+  credit: "Tyler Hobbs's Flow Fields",
   // Field
   scale: 2.2,
   curl: 1.4,

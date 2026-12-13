@@ -28,13 +28,13 @@ test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   await credit.pressSequentially('!');
   await expect
     .poll(async () => (await demo(page)).credit)
-    .toBe("After Tyler Hobbs's Flow Fields!");
+    .toBe("Tyler Hobbs's Flow Fields!");
 
   await page.getByRole('button', { name: 'Reset all' }).click();
   await expect.poll(async () => (await demo(page)).particles).toBe(60);
   await expect
     .poll(async () => (await demo(page)).credit)
-    .toBe("After Tyler Hobbs's Flow Fields");
+    .toBe("Tyler Hobbs's Flow Fields");
 
   // Outside the panel, Space pauses.
   await page.locator('#stage').click();
