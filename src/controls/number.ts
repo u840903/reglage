@@ -7,8 +7,6 @@ const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-varian
 input.rg-short{flex:0 0 48px;padding:0 4px;border-color:transparent}
 .rg-range{flex:1;appearance:none;height:14px;background:0 0;cursor:pointer}
 .rg-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(var(--mu) 0 0) 0/var(--p,0%) 100% no-repeat,var(--l)}
-input.rg-range::-webkit-slider-thumb{width:8px;height:8px;margin-top:-3px;background:var(--a)}
-input.rg-range::-moz-range-thumb{width:8px;height:8px;background:var(--a)}
 .rg-range::-moz-range-track{height:2px;border-radius:1px;background:var(--l)}
 .rg-range::-moz-range-progress{height:2px;border-radius:1px;background:var(--mu)}`;
 
@@ -17,6 +15,13 @@ export interface NumberOptions {
   max?: number;
   step?: number;
   label?: string;
+  /** Text shown after the value in the box, such as `'px'` or `'%'`. Typing it is optional. */
+  unit?: string;
+  /**
+   * Shows thousands and millions as `49k` and `1.2M`, and reads `30000`, `30k` and `0.03M` alike.
+   * The bound value stays the full number.
+   */
+  compact?: boolean;
 }
 
 /** Number of decimals in `String(step)`, with exponent form expanded, capped at 10. */
@@ -71,7 +76,17 @@ export function number<T extends object, K extends KeysOf<T, number>>(
       };
       const snap = (v: number, s: number): number =>
         Number((base + Math.round((v - base) / s) * s).toFixed(precision));
-      const fmt = (v: number): string => formatNumber(clamp(v), d);
+      const unit = options.unit ?? '';
+      const fmt = (v: number): string => {
+        const c = clamp(v);
+        const big = options.compact && Math.abs(c) >= 1e3 ? (Math.abs(c) >= 1e6 ? 6 : 3) : 0;
+        return (
+          // As many decimals as the value has, so what's shown is exact and can be typed back.
+          (big
+            ? formatNumber(c / 10 ** big, big + d) + (big > 3 ? 'M' : 'k')
+            : formatNumber(c, d)) + unit
+        );
+      };
 
       const box = document.createElement('input');
       box.type = 'text';
@@ -119,9 +134,16 @@ export function number<T extends object, K extends KeysOf<T, number>>(
       }
 
       const typed = (): void => {
-        const text = box.value.trim();
+        let text = box.value.trim();
         if (text === fmt(current)) return;
-        const parsed = text === '' ? Number.NaN : Number(text);
+        if (unit && text.endsWith(unit)) text = text.slice(0, -unit.length).trim();
+        let times = 1;
+        const suffix = options.compact && /[km]$/i.exec(text)?.[0];
+        if (suffix) {
+          times = suffix === 'k' || suffix === 'K' ? 1e3 : 1e6;
+          text = text.slice(0, -1);
+        }
+        const parsed = text === '' ? Number.NaN : Number(text) * times;
         if (!Number.isFinite(parsed)) {
           box.value = fmt(current);
           return;

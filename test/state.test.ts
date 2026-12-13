@@ -11,6 +11,7 @@ import {
   reset,
   select,
   text,
+  values,
 } from '../src/index.ts';
 import { makePanel, q, setAndFire } from './helpers.ts';
 
@@ -229,4 +230,12 @@ describe('persist', () => {
     expect(localStorage.getItem('vippa-test')).toBe('{"b":true}');
     localStorage.removeItem('vippa-test');
   });
+});
+
+test('values() returns every value by path, changed or not', () => {
+  const p = makePanel();
+  const o = { a: 1, b: true };
+  number(p, o, 'a');
+  checkbox(folder(p, 'F'), o, 'b');
+  expect(values(p)).toEqual({ a: 1, 'F/b': true });
 });

@@ -17,11 +17,16 @@ import type { ColorSpace, ColorValue, Format, SpaceDescriptor } from './types.js
 const CSS =
   '/*rg:color*/[data-control=color]{flex-wrap:wrap}' +
   '.rg-swatch{flex:none;width:22px;height:22px;border:0;border-radius:5px;padding:0}' +
-  '.rg-picker{flex:0 0 100%;display:grid;gap:6px}' +
-  '.rg-area{position:relative;display:grid}' +
-  'canvas{width:100%;height:96px;touch-action:none}' +
-  '.rg-handle{position:absolute;width:8px;height:8px;margin:-5px;border:1px solid #fff;border-radius:50%;pointer-events:none}' +
-  '.rg-picker input{appearance:none;height:8px;background:var(--rg-track)}';
+  '.rg-picker{flex:0 0 100%;display:grid;gap:8px;padding-top:2px}' +
+  '.rg-area{position:relative;display:grid;margin-bottom:2px}' +
+  'canvas{width:100%;height:120px;border-radius:6px;touch-action:none}' +
+  // Handles are rings in the text color, filled with the color they point at, like the
+  // panel's other handles but large enough to show the color.
+  '.rg-handle{position:absolute;width:14px;height:14px;border:2px solid var(--fg);border-radius:50%;box-sizing:border-box;background:var(--rg-thumb);transform:translate(-50%,-50%);pointer-events:none}' +
+  '.rg-picker input{appearance:none;height:8px;border-radius:4px;background:var(--rg-track);cursor:pointer}' +
+  '.rg-picker input::-webkit-slider-runnable-track{height:8px}' +
+  '.rg-picker input::-webkit-slider-thumb{width:14px;height:14px;margin-top:-3px}' +
+  '.rg-picker input::-moz-range-thumb{width:14px;height:14px}';
 
 const snapshot = (v: unknown): unknown => {
   const o = v as Record<string, unknown>;

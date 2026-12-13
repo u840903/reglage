@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-type Demo = { particles: number; paused: boolean; credit: string; seed: number; scale: number };
+type Demo = { particles: number; paused: boolean; credit: string; seed: number; detail: number };
 const demo = (page: import('@playwright/test').Page): Promise<Demo> =>
   page.evaluate(() => (window as unknown as { demo: Demo }).demo);
 
 test('flow field: slider, key isolation, text and reset all', async ({ page }) => {
   await page.goto('/flow-field/');
 
+  // Only Presets starts open.
+  await page.getByText('General', { exact: true }).click();
   const particles = page.locator('[data-control=number] input[type=range]').first();
   await particles.focus();
   for (let i = 0; i < 10; i++) await particles.press('ArrowRight');
-  await expect.poll(async () => (await demo(page)).particles).toBe(59);
+  await expect.poll(async () => (await demo(page)).particles).toBe(160000);
 
   // Space, B, N and R are shortcuts; typing them in the panel must not trigger them.
   const before = await demo(page);
@@ -20,7 +22,7 @@ test('flow field: slider, key isolation, text and reset all', async ({ page }) =
   const after = await demo(page);
   expect(after.paused).toBe(false);
   expect(after.seed).toBe(before.seed);
-  expect(after.scale).toBe(before.scale);
+  expect(after.detail).toBe(before.detail);
   await search.fill('');
 
   await page.getByText('Caption', { exact: true }).click();
@@ -31,7 +33,7 @@ test('flow field: slider, key isolation, text and reset all', async ({ page }) =
   await expect.poll(async () => (await demo(page)).credit).toBe("Tyler Hobbs's Flow Fields!");
 
   await page.getByRole('button', { name: 'Reset all' }).click();
-  await expect.poll(async () => (await demo(page)).particles).toBe(49);
+  await expect.poll(async () => (await demo(page)).particles).toBe(150000);
   await expect.poll(async () => (await demo(page)).credit).toBe("Tyler Hobbs's Flow Fields");
 
   // Outside the panel they work: N picks a new seed through its button, Space pauses.

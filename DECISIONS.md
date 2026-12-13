@@ -276,3 +276,17 @@ entries first.
 *   **Chosen:** `actions(panel)` adds the copy and reset icons to the panel header too (copy keyed by full path, reset puts every value back). The bottom bar and `Actions.element` are gone. Supersedes the bar in D37.
 *   **Source:** owner
 *   **Why:** One pattern for the panel and its sections, and no second row of chrome at the bottom.
+
+## D40: Core size budget raised from 6,144 to 7,168 bytes
+*   **Phase / gate:** `top-inset` branch, after the inset spacing, text Copy/Reset buttons and the `unit` option
+*   **Options:** keep 6,144 and trim elsewhere; raise to 7,168
+*   **Chosen:** The basic bundle (`panel`, `folder` and the five basic controls) may be up to 7,168 bytes gzipped. Tree-shaking checks are unchanged.
+*   **Source:** owner (approved the `unit` option, which was offered on the condition of a 7 kB budget)
+*   **Why:** The bundle was at 6,143 bytes, so every style change needed trimming first. 7 kB leaves room for iterating on the look while still keeping the core small.
+
+## D41: Color budget raised to 13,824 bytes for an OKHSV picker area
+
+- **Question:** The color picker's area showed only a triangle of OKLCH colors the screen can show. Should it become a full square, like most color pickers?
+- **Choice:** Yes: the area is an OKHSV square (saturation by value at one hue), from culori's `modeOkhsv`. The sliders stay OKLCH. This adds about 1.1 kB, so the color budget rises from 12,800 to 13,824 bytes gzip. Apps that don't use `color()` pay nothing.
+- **Source:** owner approved switching to OKHSV and raising the budget to about 13,800 bytes.
+- **Trade-off:** the square covers sRGB only. Display P3 colors can still be typed and are kept, but can't be picked in the area.

@@ -47,7 +47,7 @@ pnpm add vippa
 
 | Function | Binds to | Notes |
 | :--- | :--- | :--- |
-| `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box you type into when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
+| `number(parent, obj, key, { min?, max?, step?, label?, unit? })` | `number` | A slider plus a number box you type into when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into. `unit` is shown after the value, such as `'px'` or `'%'`; typing it is optional. `compact` shows 49000 as `49k` and 1200000 as `1.2M`, and reads `30000`, `30k` and `0.03M` alike |
 | `text(parent, obj, key, { label?, multiline? })` | `string` | `multiline` gives a textarea |
 | `checkbox(parent, obj, key, { label? })` | `boolean` | |
 | `button(parent, obj, key, { label?, shortcut? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending. `shortcut` is a key that clicks it from anywhere on the page, except while typing in a field, and is shown on the button |
@@ -82,10 +82,10 @@ onFinishChange(maze, () => rebuildMaze());
 actions(p);                             // copy and reset buttons in each header
 ```
 
-- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: a copy icon puts that section's changed values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and a reset icon puts them back. Each is disabled while nothing it covers has changed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
+- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: **Copy** puts all of that section's values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and **Reset** puts them back where they started, or to the chosen preset. Reset is disabled while nothing it covers has moved, and the panel's buttons are hidden while the panel is closed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
 - `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
-- `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
-- `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.
+- `changes(container)` returns the values that differ from the ones the controls were created with, by path, for example `{ "Maze/width": 24 }`. `values(container)` returns every value by path.
+- `reset(container)` puts every control back to the value it was created with, or to the value the chosen preset gave it, firing `onChange` and `onFinishChange` as a user edit would.
 - `onFinishChange(container, cb)` calls `cb(value, path)` once per committed edit to any control inside, with the path relative to that container. It returns an unsubscribe function.
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
@@ -107,7 +107,7 @@ presets(p, {
 });
 ```
 
-Clicking one sets the controls it names to its values, and puts the controls that only other presets name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no preset names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The preset the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous preset and apply it. Call it after `persist`, so it starts from the restored values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws.
+Clicking one sets the controls it names to its values, and puts the controls that only other presets name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no preset names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The preset the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous preset and apply it. Call it after `persist`, so it starts from the restored values. Picking a preset also makes it what `reset` and the Reset buttons return to. Pass `key` (and optionally `storage`) to remember the chosen preset across reloads, next to `persist`, which remembers the values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws.
 
 ### Search
 
@@ -136,7 +136,7 @@ An icon there is a list of `[tag, attributes]` pairs in a 24×24 box, drawn with
 
 `color` accepts hex, named colors, `rgb()`, `hsl()`, `hwb()`, `0xRRGGBB` numbers and `{ r, g, b, a? }` objects. Pass more spaces to accept more notations: `lab`, `lch`, `oklab`, `oklch` and `displayP3`, or `allSpaces`. A value in a notation you didn't enable throws an error that names the space to pass.
 
-Edits are written back in the value's own notation, mapped into sRGB or P3 when that notation can't hold the color. Objects are changed in place with linear-sRGB channels, so a three.js `material.color` works as it is. The picker has a lightness and chroma area plus one slider per OKLCH channel.
+Edits are written back in the value's own notation, mapped into sRGB or P3 when that notation can't hold the color. Objects are changed in place with linear-sRGB channels, so a three.js `material.color` works as it is. The picker has a square of saturation by brightness at the current hue (OKHSV, so it covers sRGB; P3 colors can be typed and are kept), plus one slider per OKLCH channel: lightness, chroma, hue and, for colors with alpha, alpha.
 
 ### Keyboard and styling
 
@@ -173,7 +173,7 @@ The design (written while the project was called reglage) is in [docs/designs](h
 
 ## Credits
 
-Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org). The flow-field example is inspired by Tyler Hobbs's essay [Flow Fields](https://www.tylerxhobbs.com/words/flow-fields).
+Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org). The presets' check icon is from [Lucide](https://lucide.dev) (ISC license). The flow-field example is inspired by Tyler Hobbs's essay [Flow Fields](https://www.tylerxhobbs.com/words/flow-fields).
 
 ## License
 

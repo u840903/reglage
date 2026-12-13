@@ -1,3 +1,4 @@
+import { report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Child, Entry, Panel } from '../core/types.js';
 import { internals } from '../core/types.js';
@@ -10,11 +11,12 @@ const CSS = `/*rg:presets*/.rg-preset{display:flex;align-items:center;gap:8px;wi
 .rg-preset>span{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
 .rg-preset b{font-weight:500}
 .rg-preset small{font-size:10.5px;line-height:1.35;color:var(--mu)}
-.rg-preset svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--mu);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
+.rg-preset svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--mu);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
 .rg-preset[aria-checked=true] b{color:var(--a)}
 .rg-preset[aria-checked=true] svg{visibility:visible;stroke:var(--a)}`;
 
-const CHECK = '<path d="m3 7.4 2.6 2.6L11 4.5"/>';
+// Lucide's check icon (ISC license).
+const CHECK = '<path d="M20 6 9 17l-5-5"/>';
 
 /** One preset: its values by control path, as `changes()` gives them, and a short description. */
 export interface Preset {
@@ -24,6 +26,21 @@ export interface Preset {
 
 /** Presets by name. */
 export type Presets = Record<string, Preset>;
+
+export interface PresetsOptions {
+  /** Section title. Default "Presets". */
+  label?: string;
+  open?: boolean;
+  /** Element before the title, such as `icon(Sparkles)` from `vippa/icon`. */
+  icon?: Element;
+  /**
+   * Storage key for the chosen preset, so `reset` still returns to it after a reload. Use it
+   * with `persist`, which restores the values themselves.
+   */
+  key?: string;
+  /** Default `localStorage`. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+}
 
 export interface PresetsControl {
   /** The presets section. */
@@ -44,11 +61,7 @@ export interface PresetsControl {
  * `persist`, so it starts from the restored values. A preset that names a path no control has,
  * or gives a value its control rejects (such as a number outside a slider's range), throws.
  */
-export function presets(
-  panel: Panel,
-  list: Presets,
-  options: { label?: string; open?: boolean; icon?: Element } = {},
-): PresetsControl {
+export function presets(panel: Panel, list: Presets, options: PresetsOptions = {}): PresetsControl {
   const section = internals(panel);
   const paths = walk(section);
   for (const [name, preset] of Object.entries(list)) {
@@ -84,7 +97,7 @@ export function presets(
       text.append(desc);
     }
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 14 14');
+    icon.setAttribute('viewBox', '0 0 24 24');
     icon.setAttribute('aria-hidden', 'true');
     icon.innerHTML = CHECK;
     el.append(text, icon);
@@ -121,9 +134,23 @@ export function presets(
     }
   };
 
+  const key = options.key;
+  const storage = key ? (options.storage ?? localStorage) : null;
+  /** Makes `name` what `reset` returns to, and remembers it. */
+  const choose = (name: string): void => {
+    for (const [path, entry] of walk(section)) entry.base = copy(target(name, path, entry));
+    try {
+      if (key) storage?.setItem(key, name);
+    } catch (error) {
+      report(error);
+    }
+  };
+
   let applying = false;
   const apply = (name: string): void => {
     if (!Object.hasOwn(list, name)) throw new Error(`vippa: no preset named ${name}`);
+    // Before the values change, so listeners such as `actions` see the new reset target.
+    choose(name);
     applying = true;
     try {
       for (const [path, entry] of settable()) {
@@ -154,6 +181,13 @@ export function presets(
   const stop = onFinishChange(panel, () => {
     if (!applying) refresh();
   });
+  let saved: string | null = null;
+  try {
+    saved = key ? (storage?.getItem(key) ?? null) : null;
+  } catch {
+    // Unreadable storage: no preset is chosen.
+  }
+  if (saved !== null && Object.hasOwn(list, saved)) choose(saved);
   refresh();
 
   let disposed = false;
@@ -166,6 +200,8 @@ export function presets(
       if (disposed) return;
       disposed = true;
       stop();
+      // Reset no longer has a preset to return to.
+      for (const [, entry] of walk(section)) entry.base = entry.start;
       section.children.delete(child);
       box.dispose();
     },
