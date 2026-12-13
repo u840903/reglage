@@ -40,8 +40,8 @@ input,select,textarea,button{box-sizing:border-box;font:inherit;color:inherit;ma
 input[type=text],input[type=search],textarea,select{width:100%;height:22px;background:var(--f);border:1px solid transparent;border-radius:5px;padding:0 7px}
 :is(input[type=text],input[type=search],textarea,select):focus{outline:0;border-color:var(--a)}
 input[type=range]{border-radius:5px}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008}
-input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:10px;height:10px;margin-top:-4px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg)}
+input[type=range]::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg)}
 canvas{border-radius:5px}
 .rg-search{position:relative;display:flex;padding:0 12px 8px}
 .rg-search input{padding-left:24px}

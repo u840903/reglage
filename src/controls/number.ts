@@ -6,9 +6,9 @@ const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-varian
 .rg-num:focus{cursor:text}
 .rg-widget>.rg-num.rg-short{flex:0 0 46px}
 .rg-range{flex:1;appearance:none;height:14px;background:0 0;cursor:pointer}
-.rg-range::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(var(--a) 0 0) 0/var(--p,0%) 100% no-repeat,var(--f)}
-.rg-range::-moz-range-track{height:4px;border-radius:2px;background:var(--f)}
-.rg-range::-moz-range-progress{height:4px;border-radius:2px;background:var(--a)}`;
+.rg-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(var(--mu) 0 0) 0/var(--p,0%) 100% no-repeat,var(--l)}
+.rg-range::-moz-range-track{height:2px;border-radius:1px;background:var(--l)}
+.rg-range::-moz-range-progress{height:2px;border-radius:1px;background:var(--mu)}`;
 
 export interface NumberOptions {
   min?: number;
