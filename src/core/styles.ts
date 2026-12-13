@@ -23,10 +23,11 @@ export const BASE_CSS: string = `:host{all:initial;display:block}
 [hidden]{display:none!important}
 .rg-panel{all:initial;color-scheme:var(--vippa-scheme,dark);--bg:var(--vippa-bg,light-dark(#fff,#1c1c1e));--fg:var(--vippa-fg,light-dark(#1c1c1e,#f2f2f2));--mu:var(--vippa-muted,light-dark(#6e6e73,#98989d));--a:var(--vippa-accent,#ffd60a);--f:var(--vippa-input-bg,light-dark(#f2f2f4,#2a2a2d));--l:var(--vippa-border,light-dark(#e5e5ea,#2f2f33));--r:var(--vippa-radius,12px);display:block;box-sizing:border-box;width:var(--vippa-width,260px);font:400 11.5px/1.3 var(--vippa-font,Inter,ui-sans-serif,system-ui,sans-serif);color:var(--fg);background:var(--bg);border-radius:var(--r);box-shadow:0 24px 48px -12px #0007,0 0 0 1px #0000000f;-webkit-font-smoothing:antialiased;overflow:hidden}
 .rg-fixed{max-height:calc(100vh - 16px);overflow:auto;scrollbar-width:thin}
-summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;padding:0 12px;height:32px;user-select:none;font-size:12px;font-weight:500}
+summary{display:flex;align-items:center;gap:2px;cursor:pointer;list-style:none;padding:0 12px;height:32px;user-select:none;font-size:12px;font-weight:500}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font:300 16px/1 system-ui;color:var(--fg)}
-details[open]>summary::after{content:"\\2212"}
+summary>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+summary::after{content:"";flex:none;width:20px;height:20px;margin-right:-4px;background:linear-gradient(var(--fg) 0 0) 50%/10px 1.5px no-repeat,linear-gradient(var(--fg) 0 0) 50%/1.5px 10px no-repeat}
+details[open]>summary::after{background-size:10px 1.5px,0 0}
 .rg-panel>summary{height:36px;font-size:12.5px;font-weight:600}
 :focus-visible{outline:2px solid var(--a);outline-offset:-2px}
 .rg-children{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:0 12px 10px}

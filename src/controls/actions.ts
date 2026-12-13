@@ -9,11 +9,19 @@ const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;display:flex;gap
 .rg-actions button:hover:not(:disabled){filter:brightness(1.25)}
 .rg-actions button:disabled{opacity:.4;cursor:default}
 .rg-actions .rg-primary:not(:disabled){background:var(--a);color:#1c1c1e}
-.rg-undo{margin-right:4px;padding:0;width:18px;height:18px;border:0;border-radius:4px;background:0 0;color:var(--mu);font-size:13px;line-height:1;cursor:pointer}
+.rg-undo{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:0 0;color:var(--mu);cursor:pointer;transition:color .15s,background .15s}
+.rg-undo svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .rg-undo:hover:not(:disabled){color:var(--fg);background:var(--f)}
-.rg-undo:disabled{opacity:.3;cursor:default}
-.rg-undo:first-of-type{margin-left:auto}
-.rg-undo:last-of-type{margin-right:10px}`;
+.rg-undo:disabled{opacity:.35;cursor:default}
+.rg-undo.rg-done{color:var(--a)}`;
+
+const ICON = (paths: string): string =>
+  `<svg viewBox="0 0 14 14" aria-hidden="true">${paths}</svg>`;
+const COPY = ICON(
+  '<rect x="5" y="5" width="7" height="7" rx="1.5"/><path d="M2.5 9.5V4A1.5 1.5 0 0 1 4 2.5h5.5"/>',
+);
+const RESET = ICON('<path d="M2.6 7.6a4.5 4.5 0 1 0 1.3-3.8"/><path d="M3.2 1.8v2.4h2.4"/>');
+const DONE = ICON('<path d="m3 7.4 2.6 2.6L11 4.5"/>');
 
 export interface Actions {
   readonly element: HTMLElement;
@@ -58,16 +66,15 @@ export function actions(panel: Panel): Actions {
   const undos = new Map<Folder, [HTMLButtonElement, HTMLButtonElement]>();
   let timer = 0;
 
-  /** Copies `data` as JSON; shows `done` on `el` for a moment, then refreshes. */
-  const toClipboard = async (el: HTMLButtonElement, data: unknown, done: string): Promise<void> => {
+  /** Copies `data` as JSON, calls `show(true)` for a moment, then `show(false)` and refreshes. */
+  const toClipboard = async (data: unknown, show: (done: boolean) => void): Promise<void> => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
-      const before = el.textContent;
-      el.textContent = done;
+      show(true);
       clearTimeout(timer);
       timer = window.setTimeout(() => {
         timer = 0;
-        if (el !== copy) el.textContent = before;
+        show(false);
         refresh();
       }, 1200);
     } catch (error) {
@@ -86,8 +93,9 @@ export function actions(panel: Panel): Actions {
       let pair = undos.get(folder);
       if (!pair && values.length > 0) {
         const summary = folder.element.firstElementChild as HTMLElement;
-        const button = (text: string, title: string, run: () => void): HTMLButtonElement => {
-          const el = make(text, summary, 'rg-undo');
+        const button = (icon: string, title: string, run: () => void): HTMLButtonElement => {
+          const el = make('', summary, 'rg-undo');
+          el.innerHTML = icon;
           el.title = `${title} ${sub.name}`;
           el.setAttribute('aria-label', el.title);
           el.addEventListener(
@@ -101,10 +109,13 @@ export function actions(panel: Panel): Actions {
           );
           return el;
         };
-        const copyOne: HTMLButtonElement = button('⧉', 'Copy changes in', () =>
-          toClipboard(copyOne, changes(folder), '✓'),
+        const copyOne: HTMLButtonElement = button(COPY, 'Copy changes in', () =>
+          toClipboard(changes(folder), (done) => {
+            copyOne.innerHTML = done ? DONE : COPY;
+            copyOne.classList.toggle('rg-done', done);
+          }),
         );
-        const undo = button('↺', 'Reset', () => {
+        const undo = button(RESET, 'Reset', () => {
           reset(folder);
           refresh();
         });
@@ -113,13 +124,20 @@ export function actions(panel: Panel): Actions {
       }
       if (pair) {
         const off = !values.some(changed);
-        if (!timer || pair[0].textContent !== '✓') pair[0].disabled = off;
+        if (!pair[0].classList.contains('rg-done')) pair[0].disabled = off;
         pair[1].disabled = off;
       }
     }
   };
 
-  copy.addEventListener('click', () => toClipboard(copy, changes(panel), 'Copied'), { signal });
+  copy.addEventListener(
+    'click',
+    () =>
+      toClipboard(changes(panel), (done) => {
+        if (done) copy.textContent = 'Copied';
+      }),
+    { signal },
+  );
   resetAll.addEventListener(
     'click',
     () => {

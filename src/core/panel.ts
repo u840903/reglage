@@ -14,7 +14,9 @@ export function createSection(
   details.open = open;
   const summary = document.createElement('summary');
   summary.className = 'rg-title';
-  summary.textContent = title;
+  const name = document.createElement('span');
+  name.textContent = title;
+  summary.append(name);
   const body = document.createElement('div');
   body.className = 'rg-children';
   details.append(summary, body);

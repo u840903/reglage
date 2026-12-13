@@ -115,7 +115,7 @@ describe('actions', () => {
     q<HTMLInputElement>(scale.element, 'input').click();
     expect(copyBtn?.disabled).toBe(false);
     copyBtn?.click();
-    await vi.waitFor(() => expect(copyBtn?.textContent).toBe('✓'));
+    await vi.waitFor(() => expect(copyBtn?.classList.contains('rg-done')).toBe(true));
     expect(write).toHaveBeenCalledWith('{\n  "drag": true\n}');
     expect(physics.element.open).toBe(true);
   });
