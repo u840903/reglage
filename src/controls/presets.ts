@@ -11,8 +11,8 @@ const CSS = `/*rg:presets*/.rg-preset{display:flex;align-items:center;gap:8px;wi
 .rg-preset b{font-weight:500}
 .rg-preset small{font-size:10.5px;line-height:1.35;color:var(--mu)}
 .rg-preset svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--mu);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
-.rg-preset[aria-pressed=true] b{color:var(--a)}
-.rg-preset[aria-pressed=true] svg{visibility:visible;stroke:var(--a)}`;
+[aria-checked=true] b{color:var(--a)}
+[aria-checked=true] svg{visibility:visible;stroke:var(--a)}`;
 
 const CHECK = '<path d="m3 7.4 2.6 2.6L11 4.5"/>';
 
@@ -37,11 +37,12 @@ export interface PresetsControl {
 
 /**
  * Adds a section at the top of the panel with one clickable row per preset: its name and
- * description. Clicking one sets every control it names to its value and every other control
- * back to the value it was created with, as user edits, so `onFinishChange` and `persist` see
- * them. The preset the current values match is marked. Call it after adding the controls (and
- * after `persist`, so it starts from the restored values). A preset that names a path no control
- * has throws.
+ * description. Clicking one sets every control it names to its value, and every control that
+ * only other presets name back to the value it was created with, as user edits, so
+ * `onFinishChange` and `persist` see them. Controls no preset names, such as `listen()`
+ * readouts, are left alone and don't affect which preset is marked. The preset the current values match is marked. Call it after
+ * `persist`, so it starts from the restored values. A preset that names a path no control has,
+ * or gives a value its control rejects (such as a number outside a slider's range), throws.
  */
 export function presets(
   panel: Panel,
@@ -52,8 +53,10 @@ export function presets(
   const paths = walk(section);
   for (const [name, preset] of Object.entries(list)) {
     for (const path of Object.keys(preset.values)) {
-      if (!paths.has(path))
-        throw new Error(`vippa: preset ${name} names ${path}, which no control has`);
+      const entry = paths.get(path);
+      if (!entry) throw new Error(`vippa: preset ${name} names ${path}, which no control has`);
+      if (!accepts(entry, preset.values[path]))
+        throw new Error(`vippa: preset ${name} gives ${path} a value its control rejects`);
     }
   }
 
@@ -61,13 +64,15 @@ export function presets(
   const inner = internals(box);
   adopt(inner.root, 'presets', CSS);
   section.body.prepend(box.element);
+  inner.body.setAttribute('role', 'radiogroup');
 
   const buttons = new Map<string, HTMLButtonElement>();
   for (const [name, preset] of Object.entries(list)) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'rg-preset';
-    el.setAttribute('aria-pressed', 'false');
+    el.setAttribute('role', 'radio');
+    el.setAttribute('aria-checked', 'false');
     const text = document.createElement('span');
     const title = document.createElement('b');
     title.textContent = name;
@@ -86,20 +91,33 @@ export function presets(
     buttons.set(name, el);
   }
 
-  /** The value `path` has under the preset `name`: its own, or the control's starting value. */
+  // Presets touch only the controls some preset names, so readouts (`listen()`) and settings
+  // that no preset is about keep their values and don't stop a preset from matching.
+  const named = new Set(Object.values(list).flatMap((preset) => Object.keys(preset.values)));
+  const settable = (): [string, Entry][] => [...walk(section)].filter(([path]) => named.has(path));
+  /**
+   * The value `path` has under the preset `name`: its own, or the control's starting value. A
+   * color value is laid over the current one, as `load` does, so a preset without alpha keeps it.
+   */
   const target = (name: string, path: string, entry: Entry): unknown => {
     const values = list[name]?.values ?? {};
-    return Object.hasOwn(values, path) ? values[path] : entry.start;
+    if (!Object.hasOwn(values, path)) return entry.start;
+    const value = values[path];
+    const current = entry.read();
+    return current && typeof current === 'object' ? { ...current, ...(value as object) } : value;
   };
-  const matches = (name: string): boolean => {
-    for (const [path, entry] of walk(section)) {
-      if (!Object.is(entry.snap(entry.read()), entry.snap(target(name, path, entry)))) return false;
-    }
-    return true;
-  };
+  const same = (name: string, path: string, entry: Entry): boolean =>
+    Object.is(entry.snap(entry.read()), entry.snap(target(name, path, entry)));
+  const matches = (name: string): boolean =>
+    settable().every(([path, entry]) => same(name, path, entry));
   const refresh = (): void => {
     const active = Object.keys(list).find(matches);
-    for (const [name, el] of buttons) el.setAttribute('aria-pressed', String(name === active));
+    // Only the checked preset is in the tab order, or the first when none is, as in a radio group.
+    const focusable = active ?? Object.keys(list)[0];
+    for (const [name, el] of buttons) {
+      el.setAttribute('aria-checked', String(name === active));
+      el.tabIndex = name === focusable ? 0 : -1;
+    }
   };
 
   let applying = false;
@@ -107,11 +125,8 @@ export function presets(
     if (!Object.hasOwn(list, name)) throw new Error(`vippa: no preset named ${name}`);
     applying = true;
     try {
-      for (const [path, entry] of walk(section)) {
-        const value = target(name, path, entry);
-        if (Object.is(entry.snap(entry.read()), entry.snap(value)) || !accepts(entry, value))
-          continue;
-        load(entry, copy(value), true);
+      for (const [path, entry] of settable()) {
+        if (!same(name, path, entry)) load(entry, copy(target(name, path, entry)), true);
       }
     } finally {
       applying = false;
@@ -120,7 +135,22 @@ export function presets(
   };
 
   const signal = inner.signal;
+  const names = [...buttons.keys()];
   for (const [name, el] of buttons) el.addEventListener('click', () => apply(name), { signal });
+  // Arrow keys move to the next or previous preset and pick it, as in a radio group.
+  inner.body.addEventListener(
+    'keydown',
+    (e) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      const at = names.findIndex((n) => buttons.get(n) === e.target);
+      if (!step || at < 0) return;
+      e.preventDefault();
+      const name = names[(at + step + names.length) % names.length] as string;
+      apply(name);
+      buttons.get(name)?.focus();
+    },
+    { signal },
+  );
   const stop = onFinishChange(panel, () => {
     if (!applying) refresh();
   });

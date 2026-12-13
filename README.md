@@ -105,7 +105,7 @@ presets(p, {
 });
 ```
 
-Clicking one sets the controls it names to its values and every other control back to the value it was created with, as user edits, so `onFinishChange` and `persist` see them. The preset the current values match is marked with a check; changing something by hand clears the mark. Call it after `persist`, so it starts from the restored values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has throws.
+Clicking one sets the controls it names to its values, and puts the controls that only other presets name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no preset names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The preset the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous preset and apply it. Call it after `persist`, so it starts from the restored values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws.
 
 ### Search
 
@@ -124,7 +124,7 @@ folder(p, 'Motion', { icon: icon(Waves) });
 folder(p, 'Light', { icon: icon(Sun) });
 ```
 
-An icon there is a list of `[tag, attributes]` pairs in a 24×24 box, drawn with a 2px stroke in the text color, so you can also write your own. Install `lucide` yourself; vippa doesn't depend on it.
+An icon there is a list of `[tag, attributes]` pairs in a 24×24 box, drawn with a 2px stroke in the muted text color, so you can also write your own. Install `lucide` yourself; vippa doesn't depend on it. `icon()` returns one element, so passing the same one to two folders moves it to the second: call `icon()` once per folder.
 
 ### Frame rate
 
@@ -140,7 +140,7 @@ Edits are written back in the value's own notation, mapped into sRGB or P3 when 
 
 Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
 
-The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-header-bg`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
+The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-header-bg`, `--vippa-inset` (the background of an open folder's contents), `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
 
 ## Examples
 

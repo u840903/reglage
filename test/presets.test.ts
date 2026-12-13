@@ -1,5 +1,15 @@
 import { describe, expect, test, vi } from 'vitest';
-import { changes, folder, number, onFinishChange, persist, presets } from '../src/index.ts';
+import { color } from '../src/color.ts';
+import { internals } from '../src/core/types.ts';
+import {
+  actions,
+  changes,
+  folder,
+  number,
+  onFinishChange,
+  persist,
+  presets,
+} from '../src/index.ts';
 import { makePanel, q } from './helpers.ts';
 
 function setup() {
@@ -24,7 +34,7 @@ const LIST = {
 
 const pressed = (p: { root: ShadowRoot }) =>
   [...p.root.querySelectorAll<HTMLButtonElement>('.rg-preset')]
-    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .filter((b) => b.getAttribute('aria-checked') === 'true')
     .map((b) => b.querySelector('b')?.textContent);
 
 describe('presets', () => {
@@ -99,17 +109,93 @@ describe('presets', () => {
 });
 
 describe('presets with controls added afterwards', () => {
-  test('a control added after presets() still resets and still lets a preset match', async () => {
+  test('a control added after presets() is left alone and lets a preset match', () => {
     const { p, cost } = setup();
     const ctl = presets(p, LIST);
     const late = { gain: 1 };
     number(folder(p, 'Late'), late, 'gain', { min: 0, max: 4 });
-    ctl.apply('Black & white LD');
-    expect(cost.detail).toBe(0.5);
-    expect(pressed(p)).toEqual(['Black & white LD']);
     late.gain = 3;
     p.refresh();
     ctl.apply('Black & white LD');
-    expect(late.gain).toBe(1);
+    expect(cost.detail).toBe(0.5);
+    expect(late.gain).toBe(3);
+    expect(pressed(p)).toEqual(['Black & white LD']);
+  });
+});
+
+describe('presets details', () => {
+  test('a colour preset without alpha matches a colour that has one', () => {
+    const p = makePanel();
+    const look = { tint: { r: 1, g: 0, b: 0, a: 1 } };
+    color(folder(p, 'Look'), look, 'tint');
+    const ctl = presets(p, { Blue: { values: { 'Look/tint': { r: 0, g: 0, b: 1 } } } });
+    ctl.apply('Blue');
+    expect(look.tint).toEqual({ r: 0, g: 0, b: 1, a: 1 });
+    expect(pressed(p)).toEqual(['Blue']);
+  });
+
+  test('a value its control rejects throws when presets() is called', () => {
+    const { p } = setup();
+    expect(() => presets(p, { Text: { values: { 'Engine/detail': 'high' } } })).toThrow(
+      'Engine/detail',
+    );
+    expect(() => presets(p, { Over: { values: { 'Light/saturation': 5 } } })).toThrow('rejects');
+  });
+
+  test('listen() readouts that no preset names keep their value and the preset still matches', () => {
+    const { p } = setup();
+    const stats = { fps: 60 };
+    number(p, stats, 'fps').listen();
+    const ctl = presets(p, LIST);
+    ctl.apply('Colour HD');
+    expect(stats.fps).toBe(60);
+    stats.fps = 59;
+    p.refresh();
+    ctl.refresh();
+    expect(pressed(p)).toEqual(['Colour HD']);
+  });
+
+  test('paths in nested folders work more than one level down', () => {
+    const p = makePanel();
+    const deep = { amount: 0 };
+    number(folder(folder(p, 'Outer'), 'Inner'), deep, 'amount', { min: 0, max: 1 });
+    const ctl = presets(p, { Full: { values: { 'Outer/Inner/amount': 1 } } });
+    ctl.apply('Full');
+    expect(deep.amount).toBe(1);
+    expect(pressed(p)).toEqual(['Full']);
+  });
+
+  test('Reset all from actions() clears the check', () => {
+    const { p } = setup();
+    const ctl = presets(p, LIST);
+    actions(p);
+    ctl.apply('Colour HD');
+    expect(pressed(p)).toEqual(['Colour HD']);
+    q<HTMLButtonElement>(p.root, '.rg-panel>summary>[title="Reset all"]').click();
+    expect(pressed(p)).toEqual([]);
+  });
+
+  test('dispose() removes its onFinishChange listener', () => {
+    const { p } = setup();
+    const before = internals(p).finish.size;
+    const ctl = presets(p, LIST);
+    expect(internals(p).finish.size).toBe(before + 1);
+    ctl.dispose();
+    expect(internals(p).finish.size).toBe(before);
+  });
+
+  test('rows are radios in a radio group, and arrow keys pick the next preset', () => {
+    const { p, cost } = setup();
+    const ctl = presets(p, LIST);
+    const body = q(ctl.element, '.rg-children');
+    expect(body.getAttribute('role')).toBe('radiogroup');
+    const rows = [...ctl.element.querySelectorAll<HTMLButtonElement>('.rg-preset')];
+    expect(rows.map((r) => r.getAttribute('role'))).toEqual(['radio', 'radio']);
+    expect(rows.map((r) => r.tabIndex)).toEqual([0, -1]);
+    rows[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(cost.detail).toBe(0.5);
+    expect(pressed(p)).toEqual(['Black & white LD']);
+    expect(rows.map((r) => r.tabIndex)).toEqual([-1, 0]);
+    expect(ctl.element.getRootNode() instanceof ShadowRoot && p.root.activeElement).toBe(rows[1]);
   });
 });

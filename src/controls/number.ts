@@ -4,7 +4,7 @@ import type { Container, Control, KeysOf } from '../core/types.js';
 
 const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-variant-numeric:tabular-nums}
 .rg-num:focus,.rg-num.rg-short{cursor:text}
-.rg-widget>.rg-num.rg-short{flex:0 0 48px;padding:0 4px;border-color:transparent}
+input.rg-short{flex:0 0 48px;padding:0 4px;border-color:transparent}
 .rg-range{flex:1;appearance:none;height:14px;background:0 0;cursor:pointer}
 .rg-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(var(--mu) 0 0) 0/var(--p,0%) 100% no-repeat,var(--l)}
 input.rg-range::-webkit-slider-thumb{width:8px;height:8px;margin-top:-3px;background:var(--a)}
@@ -211,7 +211,7 @@ export function number<T extends object, K extends KeysOf<T, number>>(
           if (range) range.disabled = flag;
         },
         isEditing: () => dragging || ctx.root.activeElement === box,
-        accepts: (value) => Number.isFinite(value),
+        accepts: (value) => Number.isFinite(value) && clamp(value as number) === value,
       };
     },
   );

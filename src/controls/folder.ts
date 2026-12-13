@@ -8,7 +8,7 @@ const CSS = `/*rg:folder*/.rg-folder{background:var(--hd)}
 .rg-row+.rg-folder{margin-top:6px}
 .rg-folder .rg-folder{background:none}
 .rg-folder .rg-folder>summary{color:var(--mu);font-weight:500}
-.rg-folder>.rg-children{margin:0 0 6px 6px;padding:4px 0;border-radius:8px 0 0 8px;background:light-dark(#0000000d,#00000040)}
+.rg-folder>.rg-children{margin:0 0 6px 6px;padding:4px 0;border-radius:8px 0 0 8px;background:var(--vippa-inset,light-dark(#0000000d,#00000040))}
 .rg-folder>.rg-children>.rg-row{padding:2px 10px}`;
 
 /**

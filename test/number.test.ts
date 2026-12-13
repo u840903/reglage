@@ -184,3 +184,13 @@ describe('number', () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 });
+
+test('the number box beside a slider shows a border while focused', () => {
+  const p = makePanel();
+  const c = number(p, { v: 0.5 }, 'v', { min: 0, max: 1 });
+  const box = q<HTMLInputElement>(c.element, 'input.rg-short');
+  const clear = 'rgba(0, 0, 0, 0)';
+  expect(getComputedStyle(box).borderTopColor).toBe(clear);
+  box.focus();
+  expect(getComputedStyle(box).borderTopColor).not.toBe(clear);
+});
