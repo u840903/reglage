@@ -6,6 +6,8 @@ Tree-shakable panel for tweaking values live in the browser, isolated in Shadow 
 
 [![CI](https://github.com/u840903/vippa/actions/workflows/ci.yml/badge.svg)](https://github.com/u840903/vippa/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/vippa)](https://www.npmjs.com/package/vippa)
 
+[![The flow-field example with its vippa panel open](https://raw.githubusercontent.com/u840903/vippa/main/docs/screenshot.jpg)](https://github.com/u840903/vippa/tree/main/examples/flow-field)
+
 ```ts
 import { panel, folder, number, text, checkbox, button } from 'vippa';
 import { color, oklch } from 'vippa/color';
@@ -162,9 +164,10 @@ pnpm check:boundaries
 pnpm check:pack        # installs the packed tarball into a scratch project
 pnpm e2e               # example page test
 pnpm examples          # examples on a local dev server
+pnpm screenshot        # retakes docs/screenshot.jpg, the README image
 ```
 
-CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.
+CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance. After a change to `src/` or `examples/` lands on main, the [screenshot workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/screenshot.yml) retakes the README image and commits it if it changed.
 
 The design (written while the project was called reglage) is in [docs/designs](https://github.com/u840903/vippa/blob/main/docs/designs/time-to-create-a-new-project-this-is-a.md). Report issues on [GitHub](https://github.com/u840903/vippa/issues).
 
