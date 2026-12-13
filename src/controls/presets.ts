@@ -11,8 +11,8 @@ const CSS = `/*rg:presets*/.rg-preset{display:flex;align-items:center;gap:8px;wi
 .rg-preset b{font-weight:500}
 .rg-preset small{font-size:10.5px;line-height:1.35;color:var(--mu)}
 .rg-preset svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--mu);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
-[aria-checked=true] b{color:var(--a)}
-[aria-checked=true] svg{visibility:visible;stroke:var(--a)}`;
+.rg-preset[aria-checked=true] b{color:var(--a)}
+.rg-preset[aria-checked=true] svg{visibility:visible;stroke:var(--a)}`;
 
 const CHECK = '<path d="m3 7.4 2.6 2.6L11 4.5"/>';
 
@@ -40,7 +40,7 @@ export interface PresetsControl {
  * description. Clicking one sets every control it names to its value, and every control that
  * only other presets name back to the value it was created with, as user edits, so
  * `onFinishChange` and `persist` see them. Controls no preset names, such as `listen()`
- * readouts, are left alone and don't affect which preset is marked. The preset the current values match is marked. Call it after
+ * readouts, are left alone. The preset the current values match is marked. Call it after
  * `persist`, so it starts from the restored values. A preset that names a path no control has,
  * or gives a value its control rejects (such as a number outside a slider's range), throws.
  */
@@ -66,6 +66,7 @@ export function presets(
   section.body.prepend(box.element);
   inner.body.setAttribute('role', 'radiogroup');
 
+  const names = Object.keys(list);
   const buttons = new Map<string, HTMLButtonElement>();
   for (const [name, preset] of Object.entries(list)) {
     const el = document.createElement('button');
@@ -111,9 +112,9 @@ export function presets(
   const matches = (name: string): boolean =>
     settable().every(([path, entry]) => same(name, path, entry));
   const refresh = (): void => {
-    const active = Object.keys(list).find(matches);
+    const active = names.find(matches);
     // Only the checked preset is in the tab order, or the first when none is, as in a radio group.
-    const focusable = active ?? Object.keys(list)[0];
+    const focusable = active ?? names[0];
     for (const [name, el] of buttons) {
       el.setAttribute('aria-checked', String(name === active));
       el.tabIndex = name === focusable ? 0 : -1;
@@ -135,14 +136,13 @@ export function presets(
   };
 
   const signal = inner.signal;
-  const names = [...buttons.keys()];
   for (const [name, el] of buttons) el.addEventListener('click', () => apply(name), { signal });
   // Arrow keys move to the next or previous preset and pick it, as in a radio group.
   inner.body.addEventListener(
     'keydown',
     (e) => {
       const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      const at = names.findIndex((n) => buttons.get(n) === e.target);
+      const at = [...buttons.values()].indexOf(e.target as HTMLButtonElement);
       if (!step || at < 0) return;
       e.preventDefault();
       const name = names[(at + step + names.length) % names.length] as string;
