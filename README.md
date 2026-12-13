@@ -48,7 +48,7 @@ pnpm add vippa
 | `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
 | `text(parent, obj, key, { label?, multiline? })` | `string` | `multiline` gives a textarea |
 | `checkbox(parent, obj, key, { label? })` | `boolean` | |
-| `button(parent, obj, key, { label? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending |
+| `button(parent, obj, key, { label?, shortcut? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending. `shortcut` is a key that clicks it from anywhere on the page, except while typing in a field, and is shown on the button |
 | `select(parent, obj, key, { options, label? })` | any | `options` is an array, or a record of label to value |
 | `color(parent, obj, key, { spaces?, label? })` | color | From `vippa/color`; see below |
 
@@ -74,10 +74,10 @@ number(maze, settings, 'height', { min: 4, max: 64, step: 1 });
 
 persist(p, { key: 'my-app-tweaks' });   // restore saved values now, save after every edit
 onFinishChange(maze, () => rebuildMaze());
-actions(p);                             // Copy changes, Reset all, and a reset per section
+actions(p);                             // copy and reset buttons in each header
 ```
 
-- `actions(panel)` adds a bar at the bottom of the panel with **Copy changes** (the changed values as JSON, on the clipboard) and **Reset all**, and two small buttons in the header of every section that holds values: a copy icon copies that section's changed values (keyed by property name) and a reset icon resets only that section. Each is disabled while nothing it covers has changed, and Copy shows how many values changed. Call `refresh()` on it after changing values from code.
+- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: a copy icon puts that section's changed values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and a reset icon puts them back. Each is disabled while nothing it covers has changed. Call `refresh()` on it after changing values from code.
 - `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
 - `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.
@@ -103,7 +103,7 @@ Edits are written back in the value's own notation, mapped into sRGB or P3 when 
 
 Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
 
-The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
+The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-header-bg`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
 
 ## Development
 
@@ -119,8 +119,8 @@ pnpm build
 pnpm size              # size budgets and tree-shaking fixtures
 pnpm check:boundaries
 pnpm check:pack        # installs the packed tarball into a scratch project
-pnpm e2e               # demo page test
-pnpm demo              # demo page on a local dev server
+pnpm e2e               # example page test
+pnpm examples          # examples on a local dev server
 ```
 
 CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.

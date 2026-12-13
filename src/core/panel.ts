@@ -51,10 +51,14 @@ export function panel(options: PanelOptions = {}): Panel {
   root.append(details);
 
   if (!options.container) {
-    host.style.setProperty('position', 'fixed');
-    host.style.setProperty('top', '16px');
-    host.style.setProperty('right', '16px');
-    host.style.setProperty('z-index', '2147483000');
+    // The host scrolls, not the panel, so the scrollbar sits in the host's right padding,
+    // outside the panel. The scroll area starts and ends 16px from the window edges. A mask
+    // rounds its corners like the panel's (two crossed rectangles plus a circle in each
+    // corner, all in the content box) and keeps the scrollbar strip, so rows scrolling past
+    // the pinned header or the bottom edge never show in the corners. `--r` is set on :host.
+    const d = 'calc(2*var(--r))';
+    const fill = 'linear-gradient(#000 0 0)';
+    host.style.cssText = `position:fixed;top:16px;right:6px;z-index:2147483000;box-sizing:border-box;max-height:calc(100vh - 32px);padding-right:10px;overflow:auto;scrollbar-width:thin;mask:${fill} 50%/calc(100% - ${d}) 100% no-repeat content-box,${fill} 50%/100% calc(100% - ${d}) no-repeat content-box,${['0 0', '100% 0', '0 100%', '100% 100%'].map((at) => `radial-gradient(closest-side,#000 97%,#0000) ${at}/${d} ${d} no-repeat content-box,`).join('')}${fill} 100% 0/10px 100% no-repeat border-box`;
     details.classList.add('rg-fixed');
   }
   if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);

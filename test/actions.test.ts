@@ -6,34 +6,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')] as HTMLButtonElement[];
+const panelButton = (p: ReturnType<typeof makePanel>, title: string): HTMLButtonElement =>
+  q<HTMLButtonElement>(p.root, `.rg-panel>summary>[title="${title}"]`);
 
 describe('actions', () => {
-  test('sits at the bottom of the panel, after controls added later', () => {
-    const p = makePanel();
-    const a = actions(p);
-    number(p, { v: 1 }, 'v');
-    const panelEl = q(p.root, '.rg-panel');
-    expect(panelEl.lastElementChild).toBe(a.element);
-  });
-
-  test('is disabled until something changes, and counts changes', () => {
+  test('puts copy and reset in the panel header, disabled until something changes', () => {
     const p = makePanel();
     const f = folder(p, 'F');
     const a = checkbox(f, { a: false }, 'a');
-    const b = checkbox(p, { b: false }, 'b');
-    const bar = actions(p);
-    const [copy, reset] = buttons(bar.element);
-    expect(copy?.disabled).toBe(true);
-    expect(reset?.disabled).toBe(true);
+    actions(p);
+    const copy = panelButton(p, 'Copy all changes');
+    const reset = panelButton(p, 'Reset all');
+    expect(copy.parentElement).toBe(q(p.root, '.rg-panel>summary'));
+    expect(copy.disabled).toBe(true);
+    expect(reset.disabled).toBe(true);
     q<HTMLInputElement>(a.element, 'input').click();
-    expect(copy?.textContent).toBe('Copy 1 change');
-    expect(reset?.disabled).toBe(false);
-    q<HTMLInputElement>(b.element, 'input').click();
-    expect(copy?.textContent).toBe('Copy 2 changes');
+    expect(copy.disabled).toBe(false);
+    expect(reset.disabled).toBe(false);
   });
 
-  test('Reset all restores every value and disables the bar', () => {
+  test('Reset all restores every value, including ones changed from code', () => {
     const p = makePanel();
     const obj = { a: false, n: 3 };
     const c = checkbox(p, obj, 'a');
@@ -42,36 +34,37 @@ describe('actions', () => {
     q<HTMLInputElement>(c.element, 'input').click();
     obj.n = 5;
     bar.refresh();
-    const [copy, reset] = buttons(bar.element);
-    expect(copy?.textContent).toBe('Copy 2 changes');
-    reset?.click();
+    const reset = panelButton(p, 'Reset all');
+    reset.click();
     expect(obj).toEqual({ a: false, n: 3 });
-    expect(reset?.disabled).toBe(true);
+    expect(reset.disabled).toBe(true);
   });
 
-  test('Copy changes writes the changes as JSON to the clipboard', async () => {
+  test('Copy all changes writes them as JSON keyed by full path', async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(write);
     const p = makePanel();
     const f = folder(p, 'Maze');
     const c = checkbox(f, { walls: false }, 'walls');
-    const bar = actions(p);
+    actions(p);
     q<HTMLInputElement>(c.element, 'input').click();
-    const [copy] = buttons(bar.element);
-    copy?.click();
-    await vi.waitFor(() => expect(copy?.textContent).toBe('Copied'));
+    const copy = panelButton(p, 'Copy all changes');
+    copy.click();
+    await vi.waitFor(() => expect(copy.classList.contains('rg-done')).toBe(true));
     expect(write).toHaveBeenCalledWith('{\n  "Maze/walls": true\n}');
   });
 
-  test('dispose removes the bar, and disposing the panel disposes it', () => {
+  test('dispose removes the buttons, and disposing the panel disposes it', () => {
     const p = makePanel();
+    checkbox(p, { a: false }, 'a');
     const bar = actions(p);
     bar.dispose();
-    expect(bar.element.isConnected).toBe(false);
+    expect(p.root.querySelector('.rg-undo')).toBeNull();
     const p2 = makePanel();
-    const bar2 = actions(p2);
+    checkbox(p2, { a: false }, 'a');
+    actions(p2);
     p2.dispose();
-    expect(bar2.element.isConnected).toBe(false);
+    expect(p2.root.querySelector('.rg-undo')).toBeNull();
   });
 
   test('each section with values gets a reset button that resets only that section', async () => {
@@ -134,12 +127,12 @@ describe('actions', () => {
     const p = makePanel();
     const f = folder(p, 'Physics');
     const c = checkbox(f, { drag: false }, 'drag');
-    const bar = actions(p);
+    actions(p);
     q<HTMLInputElement>(c.element, 'input').click();
     const sectionCopy = f.element.querySelector<HTMLButtonElement>('.rg-undo[title^=Copy]');
     sectionCopy?.click();
     await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(true));
-    buttons(bar.element)[0]?.click();
+    panelButton(p, 'Copy all changes').click();
     await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(false), {
       timeout: 2000,
     });

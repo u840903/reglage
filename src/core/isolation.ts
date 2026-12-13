@@ -1,7 +1,8 @@
 const FOCUSABLE = 'input,textarea,select,button,summary,[tabindex]';
 const TEXT_TYPES = ['text', 'search', 'url', 'email', 'password', 'number', 'tel'];
 
-function isTextEntry(el: Element): boolean {
+/** True for fields where typing a letter enters text. */
+export function isTextEntry(el: Element): boolean {
   if (el instanceof HTMLTextAreaElement) return true;
   return el instanceof HTMLInputElement && TEXT_TYPES.includes(el.type);
 }

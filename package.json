@@ -47,7 +47,7 @@
     "test": "vitest run",
     "size": "node scripts/size.ts",
     "e2e": "playwright test",
-    "demo": "vite --config demo/vite.config.ts",
+    "examples": "vite --config examples/vite.config.ts",
     "check:pack": "node scripts/pack-check.ts",
     "check:boundaries": "node scripts/boundaries.ts"
   },

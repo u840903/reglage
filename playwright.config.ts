@@ -5,7 +5,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   use: { baseURL: 'http://localhost:5179' },
   webServer: {
-    command: 'pnpm demo --port 5179 --strictPort',
+    command: 'pnpm examples --port 5179 --strictPort',
     url: 'http://localhost:5179',
     reuseExistingServer: false,
   },

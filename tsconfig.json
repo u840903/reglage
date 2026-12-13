@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node", "@vitest/browser-playwright"]
   },
-  "include": ["src", "test", "scripts", "demo", "e2e", "*.config.ts"]
+  "include": ["src", "test", "scripts", "examples", "e2e", "*.config.ts"]
 }

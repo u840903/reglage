@@ -16,8 +16,10 @@ describe('panel', () => {
   test('is fixed top-right by default and static inside a container', () => {
     const fixed = makePanel();
     expect(getComputedStyle(fixed.host).position).toBe('fixed');
-    expect(fixed.host.style.top).toBe('16px');
-    expect(fixed.host.style.right).toBe('16px');
+    // The panel itself sits 16px from the top and right; the host's padding holds the scrollbar.
+    const rect = fixed.root.querySelector('.rg-panel')?.getBoundingClientRect();
+    expect(rect?.top).toBe(16);
+    expect(document.documentElement.clientWidth - (rect?.right ?? 0)).toBe(16);
 
     const box = document.createElement('div');
     document.body.append(box);

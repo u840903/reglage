@@ -1,0 +1,120 @@
+// WebGL2 shaders for the demo. Particle state lives in a float texture, one texel per
+// particle: x and y (0..1 across the screen), seconds of life left, and 1 if it was just
+// respawned (so no trail segment is drawn from its old position).
+
+/** A triangle that covers the whole viewport, from gl_VertexID alone. */
+export const FULLSCREEN = `#version 300 es
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/** Moves every particle one step along the field, or respawns it. */
+export const UPDATE = `#version 300 es
+precision highp float;
+uniform sampler2D uState;
+uniform float uTime, uDt, uSpeed, uScale, uCurl, uDrift, uAspect;
+uniform int uMode;   // 0 flow, 1 orbit, 2 vortex
+uniform int uReset;  // 0 none, 1 respawn everywhere, 2 burst from the center
+uniform vec4 uPhase;
+uniform vec3 uVortex[5];
+out vec4 o;
+
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float angle(vec2 q) {
+  float s = uScale, t = uTime;
+  float wave = sin(q.x * s * 3.0 + uPhase.x + t * uDrift)
+             + sin(q.y * s * 2.3 + uPhase.y - t * uDrift * 0.7)
+             + sin((q.x + q.y) * s * 1.7 + uPhase.z) * 0.6
+             + cos((q.x - q.y) * s * 2.9 + uPhase.w + t * uDrift * 0.4) * 0.4;
+  if (uMode == 0) return wave * uCurl;
+  if (uMode == 1) return atan(q.y - 0.5, (q.x - 0.5) * uAspect) + 1.5707963 + wave * uCurl * 0.35;
+  vec2 v = vec2(0.0);
+  for (int i = 0; i < 5; i++) {
+    vec2 d = vec2((q.x - uVortex[i].x) * uAspect, q.y - uVortex[i].y);
+    v += vec2(-d.y, d.x) * uVortex[i].z / (dot(d, d) + 0.01);
+  }
+  return atan(v.y, v.x) + wave * uCurl * 0.25;
+}
+
+void main() {
+  ivec2 id = ivec2(gl_FragCoord.xy);
+  vec4 p = texelFetch(uState, id, 0);
+  vec2 seed = vec2(id) + fract(uTime * 0.618) * 997.0;
+  float r1 = hash(seed), r2 = hash(seed + 17.0), r3 = hash(seed + 41.0);
+  float life = 0.6 + r3 * 3.4;
+  if (uReset == 2) {
+    float a = r1 * 6.2831853, d = sqrt(r2) * 0.06;
+    o = vec4(0.5 + cos(a) * d / uAspect, 0.5 + sin(a) * d, life, 1.0);
+    return;
+  }
+  if (uReset == 1) { o = vec4(r1, r2, life, 1.0); return; }
+  float a = angle(p.xy);
+  p.xy += vec2(cos(a) / uAspect, sin(a)) * uSpeed * 0.1 * uDt;
+  p.z -= uDt;
+  if (p.z < 0.0 || any(lessThan(p.xy, vec2(0.0))) || any(greaterThan(p.xy, vec2(1.0)))) {
+    o = vec4(r1, r2, life, 1.0);
+  } else {
+    o = vec4(p.xyz, 0.0);
+  }
+}`;
+
+/** Six vertices per particle: a quad along its last step (a line), or around it (a dot). */
+export const PARTICLE_VS = `#version 300 es
+precision highp float;
+uniform sampler2D uPrev, uCur, uPalette;
+uniform int uSide, uDots;
+uniform vec2 uRes;
+uniform float uWidth, uOffset, uGain;
+out vec4 vColor;
+out vec2 vLocal;
+const vec2 Q[6] = vec2[6](vec2(0, -1), vec2(1, -1), vec2(1, 1), vec2(0, -1), vec2(1, 1), vec2(0, 1));
+
+void main() {
+  int i = gl_VertexID / 6;
+  ivec2 id = ivec2(i % uSide, i / uSide);
+  vec4 cur = texelFetch(uCur, id, 0);
+  vec2 b = cur.xy * uRes;
+  vec2 a = cur.w > 0.5 ? b : texelFetch(uPrev, id, 0).xy * uRes;
+  vec2 q = Q[gl_VertexID % 6];
+  vec2 pos;
+  if (uDots == 1) {
+    vLocal = vec2(q.x * 2.0 - 1.0, q.y);
+    pos = b + vLocal * uWidth;
+  } else {
+    vec2 d = b - a;
+    float len = length(d);
+    vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0);
+    vec2 n = vec2(-dir.y, dir.x);
+    pos = mix(a - dir * uWidth * 0.5, b + dir * uWidth * 0.5, q.x) + n * q.y * uWidth * 0.5;
+    vLocal = vec2(0.0, q.y);
+  }
+  // Fade out over the last half second of life; color comes from position plus the cycle.
+  float alpha = smoothstep(0.0, 0.5, cur.z) * uGain;
+  vColor = vec4(texture(uPalette, vec2(fract((cur.x + cur.y) * 0.5 + uOffset), 0.5)).rgb, alpha);
+  gl_Position = vec4(pos.x / uRes.x * 2.0 - 1.0, 1.0 - pos.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+export const PARTICLE_FS = `#version 300 es
+precision highp float;
+in vec4 vColor;
+in vec2 vLocal;
+out vec4 o;
+void main() {
+  float r = length(vLocal);
+  if (r > 1.0) discard;
+  float a = vColor.a * (1.0 - smoothstep(0.5, 1.0, r));
+  o = vec4(vColor.rgb * a, a);
+}`;
+
+/** Pulls the whole picture toward the background color, which is what makes trails. */
+export const FADE_FS = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+out vec4 o;
+void main() { o = vec4(uColor.rgb * uColor.a, uColor.a); }`;

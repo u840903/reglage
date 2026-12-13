@@ -1,22 +1,27 @@
 import { createControl, report } from '../core/control.js';
+import { isTextEntry } from '../core/isolation.js';
 import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
 import { names } from '../core/types.js';
 
-export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
-.rg-btn:hover:not(:disabled){filter:brightness(1.25)}
-.rg-btn:disabled{opacity:.4;cursor:default}`;
+const CSS = `/*rg:button*/.rg-btn{flex:1;display:flex;align-items:center;justify-content:space-between;height:22px;padding:0 4px 0 8px;background:light-dark(#fff,#242427);border:0;border-radius:6px;font-weight:500;cursor:pointer;box-shadow:inset 0 0 0 1px light-dark(#0000001a,#ffffff0a),inset 0 1px light-dark(#fff,#ffffff0d),0 1px 2px #00000014;transition:background .15s}
+.rg-btn:hover:not(:disabled){background:light-dark(#f4f4f5,#2c2c30)}
+.rg-btn:disabled{opacity:.4;cursor:default}
+.rg-btn kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:4px;background:var(--bg);box-shadow:inset 0 -1px 0 var(--l);font:inherit;font-size:9.5px;font-weight:500;line-height:1;color:var(--mu)}`;
 
-/** A button that calls `obj[key]` with `obj` as `this`. */
+/**
+ * A button that calls `obj[key]` with `obj` as `this`. `shortcut` is a key (as in
+ * `KeyboardEvent.key`) that clicks it from anywhere on the page, except while typing in a field.
+ */
 export function button<T extends object, K extends KeysOf<T, () => unknown>>(
   parent: Container,
   obj: T,
   key: K,
-  options: { label?: string } = {},
+  options: { label?: string; shortcut?: string } = {},
 ): ButtonControl {
   let setDisabled: (flag: boolean) => void = () => {};
   const control = createControl<unknown>(parent, obj, key, 'button', null, (widget, ctx) => {
-    adopt(ctx.root, 'button', BUTTON_CSS);
+    adopt(ctx.root, 'button', CSS);
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'rg-btn';
@@ -24,6 +29,37 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
     el.textContent = options.label ?? String(key);
     names.set(widget.parentElement as Element, `${el.textContent} ${String(key)}`);
     widget.append(el);
+    const { shortcut } = options;
+    if (shortcut) {
+      const hint = document.createElement('kbd');
+      hint.textContent = shortcut.length === 1 ? shortcut.toUpperCase() : shortcut;
+      el.append(hint);
+      el.setAttribute('aria-keyshortcuts', shortcut);
+      const want = shortcut.toLowerCase();
+      addEventListener(
+        'keydown',
+        (e) => {
+          // The real target, even inside another shadow root (e.target is retargeted).
+          const t = e.composedPath()[0] as HTMLElement;
+          if (
+            e.key.toLowerCase() !== want ||
+            e.repeat ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.altKey ||
+            t.isContentEditable ||
+            t instanceof HTMLSelectElement ||
+            isTextEntry(t)
+          ) {
+            return;
+          }
+          e.preventDefault();
+          el.click();
+        },
+        // Capture, so the panel's key isolation can't swallow it while a panel control has focus.
+        { capture: true, signal: ctx.signal },
+      );
+    }
     let userDisabled = false;
     let busy = false;
     const sync = (): void => {
