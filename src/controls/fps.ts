@@ -28,7 +28,7 @@ export function fps(parent: Container, options: { label?: string } = {}): FpsMon
   row.className = 'rg-row';
   row.dataset.control = 'fps';
   const label = document.createElement('span');
-  label.textContent = options.label ?? 'FPS';
+  label.textContent = label.title = options.label ?? 'FPS';
   const widget = document.createElement('div');
   widget.className = 'rg-widget rg-fps';
   const out = document.createElement('output');

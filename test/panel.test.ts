@@ -88,4 +88,21 @@ describe('panel', () => {
     const p = makePanel({ width: 300 });
     expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(300);
   });
+
+  test('labelWidth sets the label column, as px or a CSS length', () => {
+    const px = makePanel({ labelWidth: 120 });
+    const pct = makePanel({ labelWidth: '50%' });
+    text(px, { s: '' }, 's');
+    text(pct, { s: '' }, 's');
+    expect(q(px.root, '.rg-row label').getBoundingClientRect().width).toBe(120);
+    expect(px.host.style.getPropertyValue('--vippa-label-width')).toBe('120px');
+    expect(pct.host.style.getPropertyValue('--vippa-label-width')).toBe('50%');
+  });
+
+  test('labels show their full text on hover', () => {
+    const p = makePanel();
+    const long = 'emitter particle lifetime minimum';
+    text(p, { s: '' }, 's', { label: long });
+    expect(q(p.root, '.rg-row label').title).toBe(long);
+  });
 });

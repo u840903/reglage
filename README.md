@@ -39,7 +39,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `open` and `search`. `folder(parent, title, { open? })` nests a collapsible group. Panels with 8 or more rows show a search field that filters controls by label and folder title (every word must match); `search: true` or `false` forces it on or off. Escape clears it. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), `open` and `search`. Labels too long for their column end in "…" and show the full name on hover. `folder(parent, title, { open? })` nests a collapsible group. Panels with 8 or more rows show a search field that filters controls by label and folder title (every word must match); `search: true` or `false` forces it on or off. Escape clears it. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -102,7 +102,7 @@ Edits are written back in the value's own notation, mapped into sRGB or P3 when 
 
 Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
 
-The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height` and `--vippa-width`.
+The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
 
 ## Development
 

@@ -8,6 +8,11 @@ export interface PanelOptions {
   container?: HTMLElement;
   /** Width in px; sets `--vippa-width` on the host. Default 260. */
   width?: number;
+  /**
+   * Width of the label column: px as a number, or any CSS length such as `'50%'`.
+   * Sets `--vippa-label-width` on the host. Default `'38%'`.
+   */
+  labelWidth?: number | string;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
   /**

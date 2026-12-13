@@ -77,7 +77,7 @@ export function createControl<V>(
   if (label !== null) {
     const labelEl = document.createElement('label');
     labelEl.htmlFor = id;
-    labelEl.textContent = label;
+    labelEl.textContent = labelEl.title = label;
     row.append(labelEl);
   }
   const widget = document.createElement('div');

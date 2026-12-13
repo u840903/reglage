@@ -128,6 +128,10 @@ export function panel(options: PanelOptions = {}): Panel {
     details.classList.add('rg-fixed');
   }
   if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);
+  const lw = options.labelWidth;
+  if (lw !== undefined) {
+    host.style.setProperty('--vippa-label-width', typeof lw === 'number' ? `${lw}px` : lw);
+  }
   installKeyIsolation(root, signal);
   installSearch(details, body, options.search, signal);
 
