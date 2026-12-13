@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-type Demo = { particles: number; paused: boolean; message: string; seed: number };
+type Demo = { particles: number; paused: boolean; credit: string; seed: number };
 const demo = (page: import('@playwright/test').Page): Promise<Demo> =>
   page.evaluate(() => (window as unknown as { demo: Demo }).demo);
 
@@ -21,16 +21,20 @@ test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   expect((await demo(page)).seed).toBe(seed);
   await search.fill('');
 
-  await page.getByText('Message', { exact: true }).click();
-  const message = page.locator('[data-control=text] textarea');
-  await message.click();
-  await message.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1e9, 1e9));
-  await message.pressSequentially('!');
-  await expect.poll(async () => (await demo(page)).message).toBe('vippa\ntweak everything!');
+  await page.getByText('Caption', { exact: true }).click();
+  const credit = page.locator('[data-control=text] textarea');
+  await credit.click();
+  await credit.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1e9, 1e9));
+  await credit.pressSequentially('!');
+  await expect
+    .poll(async () => (await demo(page)).credit)
+    .toBe('Creator: Jan K. Griffioen-Järfalk!');
 
   await page.getByRole('button', { name: 'Reset all' }).click();
   await expect.poll(async () => (await demo(page)).particles).toBe(3000);
-  await expect.poll(async () => (await demo(page)).message).toBe('vippa\ntweak everything');
+  await expect
+    .poll(async () => (await demo(page)).credit)
+    .toBe('Creator: Jan K. Griffioen-Järfalk');
 
   // Outside the panel, Space pauses.
   await page.locator('#stage').click();

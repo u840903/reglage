@@ -7,15 +7,18 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #05040a; }
       canvas { display: block; width: 100vw; height: 100vh; }
-      kbd {
-        position: fixed; left: 16px; bottom: 16px; font: 11px/1.4 system-ui, sans-serif;
-        color: #fff8; letter-spacing: .02em; user-select: none;
+      #caption {
+        position: fixed; left: 16px; bottom: 16px; display: grid; gap: 2px; padding: 10px 12px;
+        background: #000; color: #fff; font: 11.5px/1.4 system-ui, sans-serif; user-select: none;
       }
+      #caption[hidden] { display: none; }
+      #caption strong { font-weight: 600; }
+      #caption span { white-space: pre-line; color: #fffb; }
     </style>
   </head>
   <body>
     <canvas id="stage"></canvas>
-    <kbd>Space pause · R reseed · B burst</kbd>
+    <div id="caption"><strong></strong><span></span></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

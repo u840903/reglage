@@ -32,8 +32,10 @@ const state = {
   seed: 7,
   paused: false,
   mode: 'flow' as Mode,
-  message: 'vippa\ntweak everything',
-  showMessage: true,
+  // Caption
+  showCaption: true,
+  title: 'Experiment 001',
+  credit: 'Creator: Jan K. Griffioen-Järfalk',
   // Field
   scale: 2.2,
   curl: 1.4,
@@ -114,9 +116,10 @@ number(trails, state, 'fade', { min: 0.01, max: 0.5, step: 0.005 });
 number(trails, state, 'width', { min: 0.3, max: 4, step: 0.1, label: 'line width' });
 checkbox(trails, state, 'dots');
 
-const words = folder(p, 'Message', { open: false });
-checkbox(words, state, 'showMessage', { label: 'show' });
-text(words, state, 'message', { multiline: true });
+const words = folder(p, 'Caption', { open: false });
+checkbox(words, state, 'showCaption', { label: 'show' });
+text(words, state, 'title');
+text(words, state, 'credit', { multiline: true });
 
 const go = folder(p, 'Do');
 button(go, state, 'burst', { label: 'Burst from the center' });
@@ -245,25 +248,13 @@ function fill(alpha: number): void {
   g.globalAlpha = 1;
 }
 
-function drawMessage(): void {
-  if (!state.showMessage || !state.message.trim()) return;
-  const [title = '', ...rest] = state.message.split('\n');
-  const size = Math.min(w / Math.max(4, title.length * 0.62), h / 3);
-  const grad = g.createLinearGradient(0, h * 0.3, w, h * 0.7);
-  bins.forEach((c, i) => {
-    if (i % 4 === 0) grad.addColorStop(i / BINS, c);
-  });
-  g.fillStyle = grad;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.globalAlpha = 0.06;
-  g.font = `800 ${size}px system-ui, sans-serif`;
-  g.fillText(title, w / 2, h / 2);
-  g.font = `500 ${size * 0.22}px system-ui, sans-serif`;
-  rest.forEach((line, i) => {
-    g.fillText(line, w / 2, h / 2 + size * (0.7 + i * 0.3));
-  });
-  g.globalAlpha = 1;
+const caption = document.querySelector('#caption') as HTMLElement;
+const [captionTitle, captionCredit] = caption.children as unknown as [HTMLElement, HTMLElement];
+/** Copies the caption settings into the box, touching the page only when they changed. */
+function showCaption(): void {
+  if (captionTitle.textContent !== state.title) captionTitle.textContent = state.title;
+  if (captionCredit.textContent !== state.credit) captionCredit.textContent = state.credit;
+  caption.hidden = !state.showCaption || !(state.title + state.credit).trim();
 }
 
 function resize(): void {
@@ -279,6 +270,7 @@ function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   requestAnimationFrame(frame);
+  showCaption();
   if (state.paused) return;
   updateBins();
   time += dt;
@@ -287,7 +279,6 @@ function frame(now: number): void {
   swarm.length = state.particles;
 
   fill(state.fade);
-  drawMessage();
   g.globalCompositeOperation = state.blend;
   g.lineWidth = state.width * dpr();
   g.lineCap = 'round';
