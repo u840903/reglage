@@ -6,15 +6,19 @@ import { names } from '../core/types.js';
 export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
 .rg-btn:hover:not(:disabled){filter:brightness(1.25)}
 .rg-btn:disabled{opacity:.4;cursor:default}
-.rg-row>*>.rg-btn{background:0 0;box-shadow:inset 0 0 0 1px var(--l)}
+.rg-row>*>.rg-btn{display:flex;align-items:center;justify-content:space-between;background:0 0;box-shadow:inset 0 0 0 1px var(--l)}
+.rg-btn kbd{font:inherit;font-size:10px;color:var(--mu)}
 .rg-row>*>.rg-btn:hover:not(:disabled){filter:none;background:var(--f)}`;
 
-/** A button that calls `obj[key]` with `obj` as `this`. */
+/**
+ * A button that calls `obj[key]` with `obj` as `this`. `shortcut` is a key (as in
+ * `KeyboardEvent.key`) that clicks it from anywhere on the page, except while typing in a field.
+ */
 export function button<T extends object, K extends KeysOf<T, () => unknown>>(
   parent: Container,
   obj: T,
   key: K,
-  options: { label?: string } = {},
+  options: { label?: string; shortcut?: string } = {},
 ): ButtonControl {
   let setDisabled: (flag: boolean) => void = () => {};
   const control = createControl<unknown>(parent, obj, key, 'button', null, (widget, ctx) => {
@@ -26,6 +30,33 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
     el.textContent = options.label ?? String(key);
     names.set(widget.parentElement as Element, `${el.textContent} ${String(key)}`);
     widget.append(el);
+    const { shortcut } = options;
+    if (shortcut) {
+      const hint = document.createElement('kbd');
+      hint.textContent = shortcut.length === 1 ? shortcut.toUpperCase() : shortcut;
+      el.append(hint);
+      el.setAttribute('aria-keyshortcuts', shortcut);
+      addEventListener(
+        'keydown',
+        (e) => {
+          const t = e.target as HTMLElement;
+          if (
+            e.key.toLowerCase() !== shortcut.toLowerCase() ||
+            e.repeat ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.altKey ||
+            t.isContentEditable ||
+            /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)
+          ) {
+            return;
+          }
+          e.preventDefault();
+          el.click();
+        },
+        { signal: ctx.signal },
+      );
+    }
     let userDisabled = false;
     let busy = false;
     const sync = (): void => {

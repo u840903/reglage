@@ -48,7 +48,7 @@ pnpm add vippa
 | `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
 | `text(parent, obj, key, { label?, multiline? })` | `string` | `multiline` gives a textarea |
 | `checkbox(parent, obj, key, { label? })` | `boolean` | |
-| `button(parent, obj, key, { label? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending |
+| `button(parent, obj, key, { label?, shortcut? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending. `shortcut` is a key that clicks it from anywhere on the page, except while typing in a field, and is shown on the button |
 | `select(parent, obj, key, { options, label? })` | any | `options` is an array, or a record of label to value |
 | `color(parent, obj, key, { spaces?, label? })` | color | From `vippa/color`; see below |
 

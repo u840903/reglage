@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-type Demo = { particles: number; paused: boolean; credit: string; seed: number };
+type Demo = { particles: number; paused: boolean; credit: string; seed: number; scale: number };
 const demo = (page: import('@playwright/test').Page): Promise<Demo> =>
   page.evaluate(() => (window as unknown as { demo: Demo }).demo);
 
@@ -12,13 +12,15 @@ test('flow field: slider, key isolation, text and reset all', async ({ page }) =
   for (let i = 0; i < 10; i++) await particles.press('ArrowRight');
   await expect.poll(async () => (await demo(page)).particles).toBe(59);
 
-  // Space and R are the demo's own shortcuts; typing them in the panel must not reach the page.
-  const seed = (await demo(page)).seed;
+  // Space, B, N and R are shortcuts; typing them in the panel must not trigger them.
+  const before = await demo(page);
   const search = page.locator('.rg-search input');
   await search.click();
-  await search.pressSequentially(' r b');
-  expect((await demo(page)).paused).toBe(false);
-  expect((await demo(page)).seed).toBe(seed);
+  await search.pressSequentially(' b n r');
+  const after = await demo(page);
+  expect(after.paused).toBe(false);
+  expect(after.seed).toBe(before.seed);
+  expect(after.scale).toBe(before.scale);
   await search.fill('');
 
   await page.getByText('Caption', { exact: true }).click();
@@ -32,8 +34,11 @@ test('flow field: slider, key isolation, text and reset all', async ({ page }) =
   await expect.poll(async () => (await demo(page)).particles).toBe(49);
   await expect.poll(async () => (await demo(page)).credit).toBe("Tyler Hobbs's Flow Fields");
 
-  // Outside the panel, Space pauses.
+  // Outside the panel they work: N picks a new seed through its button, Space pauses.
   await page.locator('#stage').click();
+  const seed = (await demo(page)).seed;
+  for (let i = 0; i < 5 && (await demo(page)).seed === seed; i++) await page.keyboard.press('n');
+  expect((await demo(page)).seed).not.toBe(seed);
   await page.keyboard.press(' ');
   expect((await demo(page)).paused).toBe(true);
 });

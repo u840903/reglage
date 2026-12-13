@@ -125,9 +125,9 @@ text(words, state, 'title');
 text(words, state, 'credit', { multiline: true });
 
 const go = folder(p, 'Actions');
-button(go, state, 'burst', { label: 'Burst from the center' });
-button(go, state, 'reseed', { label: 'New seed' });
-button(go, state, 'randomize', { label: 'Randomize' });
+button(go, state, 'burst', { label: 'Burst from the center', shortcut: 'b' });
+button(go, state, 'reseed', { label: 'New seed', shortcut: 'n' });
+button(go, state, 'randomize', { label: 'Randomize', shortcut: 'r' });
 
 fps(p, { open: false });
 actions(p);
@@ -376,13 +376,11 @@ function frame(now: number): void {
   [read, write] = [write, read];
 }
 
-// --- Keys: vippa keeps typing inside the panel from reaching these --------
+// --- Space pauses. vippa keeps typing inside the panel from reaching this. --
 window.addEventListener('keydown', (e) => {
-  if (e.key === ' ') {
-    state.paused = !state.paused;
-    e.preventDefault();
-  } else if (e.key === 'r') state.reseed();
-  else if (e.key === 'b') state.burst();
+  if (e.key !== ' ') return;
+  state.paused = !state.paused;
+  e.preventDefault();
 });
 
 // For the end-to-end test.
