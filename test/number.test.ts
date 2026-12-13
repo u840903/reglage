@@ -10,6 +10,17 @@ async function typeInto(el: HTMLInputElement, text: string): Promise<void> {
 }
 
 describe('number', () => {
+  test('the box next to a slider shows a text cursor, not a drag cursor', () => {
+    const p = makePanel();
+    const slider = number(p, { v: 1 }, 'v', { min: 0, max: 5 });
+    const box = slider.element.querySelector('.rg-num') as HTMLElement;
+    expect(getComputedStyle(box).cursor).toBe('text');
+    const drag = number(p, { w: 1 }, 'w');
+    expect(getComputedStyle(drag.element.querySelector('.rg-num') as HTMLElement).cursor).toBe(
+      'ew-resize',
+    );
+  });
+
   test('renders a slider with both bounds and a box otherwise', () => {
     const p = makePanel();
     const ranged = number(p, { a: 1 }, 'a', { min: 0, max: 5 });
@@ -172,4 +183,14 @@ describe('number', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(onFinish).not.toHaveBeenCalled();
   });
+});
+
+test('the number box beside a slider shows a border while focused', () => {
+  const p = makePanel();
+  const c = number(p, { v: 0.5 }, 'v', { min: 0, max: 1 });
+  const box = q<HTMLInputElement>(c.element, 'input.rg-short');
+  const clear = 'rgba(0, 0, 0, 0)';
+  expect(getComputedStyle(box).borderTopColor).toBe(clear);
+  box.focus();
+  expect(getComputedStyle(box).borderTopColor).not.toBe(clear);
 });

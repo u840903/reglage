@@ -23,18 +23,18 @@ export function walk(
   return out;
 }
 
-const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
+export const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
 export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */
-function load(e: Entry, value: unknown, user: boolean): void {
+export function load(e: Entry, value: unknown, user: boolean): void {
   const current = e.read();
   const next = current && typeof current === 'object' ? Object.assign(current, value) : value;
   if (user) e.commit(next);
   else e.set(next);
 }
 
-function accepts(e: Entry, value: unknown): boolean {
+export function accepts(e: Entry, value: unknown): boolean {
   if (e.start && typeof e.start === 'object') {
     const o = value as Record<string, unknown>;
     if (!o || typeof o !== 'object' || !['r', 'g', 'b'].every((c) => typeof o[c] === 'number')) {

@@ -15,6 +15,8 @@ export interface PanelOptions {
   labelWidth?: number | string;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
+  /** Element before the title, such as `icon(Waves)` from `vippa/icon`. */
+  icon?: Element;
 }
 
 export interface Panel {

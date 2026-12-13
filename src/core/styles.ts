@@ -25,7 +25,7 @@ export const BASE_CSS: string = `:host{all:initial;display:block;--r:var(--vippa
 summary{display:flex;align-items:center;gap:2px;cursor:pointer;list-style:none;padding:0 12px;height:32px;user-select:none;font-size:12px;font-weight:500}
 summary::-webkit-details-marker{display:none}
 summary>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-summary::after{content:"";flex:none;width:20px;height:20px;margin-right:-4px;background:linear-gradient(var(--fg) 0 0) 50%/10px 1.5px no-repeat,linear-gradient(var(--fg) 0 0) 50%/1.5px 10px no-repeat}
+summary::after{content:"";flex:none;width:20px;height:20px;margin-right:-2px;background:linear-gradient(var(--mu) 0 0) 50%/10px 1.5px no-repeat,linear-gradient(var(--mu) 0 0) 50%/1.5px 10px no-repeat}
 details[open]>summary::after{background-size:10px 1.5px,0 0}
 .rg-fixed>summary{position:sticky;top:0;z-index:1;border-radius:var(--r) var(--r) 0 0}
 .rg-panel>summary{height:var(--hh);font-size:12.5px;font-weight:600;background:var(--hd)}

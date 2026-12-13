@@ -37,6 +37,10 @@
       "types": "./dist/color.d.ts",
       "default": "./dist/color.js"
     },
+    "./icon": {
+      "types": "./dist/icon.d.ts",
+      "default": "./dist/icon.js"
+    },
     "./package.json": "./package.json"
   },
   "packageManager": "pnpm@12.29.0",

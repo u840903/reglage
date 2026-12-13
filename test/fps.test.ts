@@ -7,6 +7,14 @@ const values = (el: Element): string[] =>
   [...el.querySelectorAll('.rg-stats output')].map((o) => o.textContent ?? '');
 
 describe('fps', () => {
+  test('takes an icon before its title', () => {
+    const p = makePanel();
+    const mark = document.createElement('span');
+    const m = fps(p, { icon: mark });
+    expect(m.element.querySelector('summary')?.firstElementChild).toBe(mark);
+    m.dispose();
+  });
+
   test('is its own section, titled FPS by default', () => {
     const p = makePanel();
     const m = fps(p);

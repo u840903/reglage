@@ -31,9 +31,12 @@ export interface FpsMonitor {
  */
 export function fps(
   parent: Container,
-  options: { label?: string; open?: boolean } = {},
+  options: { label?: string; open?: boolean; icon?: Element } = {},
 ): FpsMonitor {
-  const section = folder(parent, options.label ?? 'FPS', { open: options.open });
+  const section = folder(parent, options.label ?? 'FPS', {
+    open: options.open,
+    icon: options.icon,
+  });
   const inner = internals(section);
   adopt(inner.root, 'fps', CSS);
   const row = document.createElement('div');
