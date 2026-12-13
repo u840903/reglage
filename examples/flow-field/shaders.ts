@@ -13,10 +13,11 @@ void main() {
 export const UPDATE = `#version 300 es
 precision highp float;
 uniform sampler2D uState;
-uniform float uTime, uDt, uSpeed, uScale, uCurl, uDrift, uAspect;
-uniform int uMode;   // 0 flow, 1 orbit, 2 vortex
+uniform float uTime, uDt, uSpeed, uDetail, uTwist, uMorph, uAspect;
+uniform int uShape;   // 0 flow, 1 orbit, 2 vortex, 3 smoke
 uniform int uReset;  // 0 none, 1 respawn everywhere, 2 burst from the center
 uniform vec4 uPhase;
+uniform vec2 uWind;   // the pattern's drift: direction times strength, in screen heights per second
 uniform vec3 uVortex[5];
 out vec4 o;
 
@@ -26,20 +27,45 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+// Smooth value noise and three octaves of it, for the smoke shape.
+float vnoise(vec2 x) {
+  vec2 i = floor(x), f = fract(x), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), u.x), u.y);
+}
+float fbm(vec2 x) {
+  return vnoise(x) * 0.55 + vnoise(x * 2.03 + 17.0) * 0.3 + vnoise(x * 4.01 + 41.0) * 0.15;
+}
+
 float angle(vec2 q) {
-  float s = uScale, t = uTime;
-  float wave = sin(q.x * s * 3.0 + uPhase.x + t * uDrift)
-             + sin(q.y * s * 2.3 + uPhase.y - t * uDrift * 0.7)
-             + sin((q.x + q.y) * s * 1.7 + uPhase.z) * 0.6
-             + cos((q.x - q.y) * s * 2.9 + uPhase.w + t * uDrift * 0.4) * 0.4;
-  if (uMode == 0) return wave * uCurl;
-  if (uMode == 1) return atan(q.y - 0.5, (q.x - 0.5) * uAspect) + 1.5707963 + wave * uCurl * 0.35;
+  float s = uDetail, t = uTime;
+  // Wind slides the waves and the smoke across the screen. Orbit's center and the vortex
+  // points stay put; only the waves on top of them drift.
+  vec2 w = q - vec2(uWind.x / uAspect, uWind.y) * t;
+  float wave = sin(w.x * s * 3.0 + uPhase.x + t * uMorph)
+             + sin(w.y * s * 2.3 + uPhase.y - t * uMorph * 0.7)
+             + sin((w.x + w.y) * s * 1.7 + uPhase.z) * 0.6
+             + cos((w.x - w.y) * s * 2.9 + uPhase.w + t * uMorph * 0.4) * 0.4;
+  if (uShape == 0) return wave * uTwist;
+  if (uShape == 1) return atan(q.y - 0.5, (q.x - 0.5) * uAspect) + 1.5707963 + wave * uTwist * 0.35;
+  if (uShape == 3) {
+    // Curl noise: the field turns around the noise's contours, with no sources or sinks.
+    // Morph churns it in place, by summing two layers that slide in opposite directions, so
+    // their motion cancels out.
+    vec2 n = vec2(w.x * uAspect, w.y) * s * 2.0 + uPhase.xy * 3.0;
+    vec2 m = vec2(t * uMorph * 0.15);
+    float e = 0.01;
+    vec2 a = n + m, b = n - m + 37.0;
+    vec2 c = vec2(
+      fbm(a + vec2(0, e)) - fbm(a - vec2(0, e)) + fbm(b + vec2(0, e)) - fbm(b - vec2(0, e)),
+      fbm(a - vec2(e, 0)) - fbm(a + vec2(e, 0)) + fbm(b - vec2(e, 0)) - fbm(b + vec2(e, 0)));
+    return atan(c.y, c.x) + wave * uTwist * 0.1;
+  }
   vec2 v = vec2(0.0);
   for (int i = 0; i < 5; i++) {
     vec2 d = vec2((q.x - uVortex[i].x) * uAspect, q.y - uVortex[i].y);
     v += vec2(-d.y, d.x) * uVortex[i].z / (dot(d, d) + 0.01);
   }
-  return atan(v.y, v.x) + wave * uCurl * 0.25;
+  return atan(v.y, v.x) + wave * uTwist * 0.25;
 }
 
 void main() {
@@ -57,7 +83,13 @@ void main() {
   float a = angle(p.xy);
   p.xy += vec2(cos(a) / uAspect, sin(a)) * uSpeed * 0.1 * uDt;
   p.z -= uDt;
-  if (p.z < 0.0 || any(lessThan(p.xy, vec2(0.0))) || any(greaterThan(p.xy, vec2(1.0)))) {
+  if (uShape == 2) {
+    float near = 1.0;
+    for (int i = 0; i < 5; i++)
+      near = min(near, length(vec2((p.x - uVortex[i].x) * uAspect, p.y - uVortex[i].y)));
+    p.z -= uDt * 12.0 * max(0.0, 1.0 - near / 0.1);
+  }
+  if ( p.z < 0.0 || any(lessThan(p.xy, vec2(0.0))) || any(greaterThan(p.xy, vec2(1.0)))) {
     o = vec4(r1, r2, life, 1.0);
   } else {
     o = vec4(p.xyz, 0.0);

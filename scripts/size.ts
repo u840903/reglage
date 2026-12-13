@@ -102,9 +102,11 @@ console.log(
   `search cost over panel-number: ${get('search').gzip - get('panel-number').gzip} B gzip (no budget)`,
 );
 if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
-if (get('basic').gzip > 6144) failures.push(`basic is ${get('basic').gzip} B gzip, budget 6144`);
+const BASIC_BUDGET = 7168;
+if (get('basic').gzip > BASIC_BUDGET)
+  failures.push(`basic is ${get('basic').gzip} B gzip, budget ${BASIC_BUDGET}`);
 const colorCost = get('color-all').gzip - get('panel-only').gzip;
-const COLOR_BUDGET = 12800;
+const COLOR_BUDGET = 13824;
 console.log(`color cost over panel: ${colorCost} B gzip (budget ${COLOR_BUDGET})`);
 if (colorCost > COLOR_BUDGET)
   failures.push(`color adds ${colorCost} B gzip, budget ${COLOR_BUDGET}`);

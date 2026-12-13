@@ -1,7 +1,21 @@
 // A full-screen flow field on the GPU: particles ride a moving vector field and leave
 // colored trails.
 // The panel drives every part of it, and uses every kind of control vippa has.
+
+import { oklch as toOklch } from 'culori';
+import {
+  Captions,
+  Gauge,
+  Palette,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  Spline,
+  Wind,
+  Zap,
+} from 'lucide';
 import { color, oklch } from '../../src/color.ts';
+import { icon } from '../../src/icon.ts';
 import {
   actions,
   button,
@@ -11,6 +25,7 @@ import {
   number,
   panel,
   persist,
+  presets,
   search,
   select,
   text,
@@ -18,9 +33,9 @@ import {
 import { FADE_FS, FULLSCREEN, PARTICLE_FS, PARTICLE_VS, UPDATE } from './shaders.ts';
 
 /** Field shapes, by the number the update shader expects. */
-const MODES = { flow: 0, orbit: 1, vortex: 2 };
-type Mode = keyof typeof MODES;
-const MODE_NAMES = Object.keys(MODES) as Mode[];
+const SHAPES = { flow: 0, orbit: 1, vortex: 2, smoke: 3 };
+type Shape = keyof typeof SHAPES;
+const SHAPE_NAMES = Object.keys(SHAPES) as Shape[];
 type Blend = 'glow' | 'screen' | 'paint' | 'subtract';
 
 const PALETTES = {
@@ -28,8 +43,56 @@ const PALETTES = {
   Sunset: ['#ff006e', '#fb5607', '#ffbe0b', '#ff006e'],
   Lagoon: ['#00f5d4', '#00bbf9', '#9b5de5', '#00f5d4'],
   Neon: ['#f0f', '#0ff', '#ff0', '#f0f'],
+  Grayscale: ['#3a3a3a', '#a8a8a8', '#ffffff', '#3a3a3a'],
 } as const;
 const PALETTE_NAMES = Object.keys(PALETTES) as (keyof typeof PALETTES)[];
+/** The background each palette brings, in linear sRGB; Custom keeps the current one. */
+const BACKGROUNDS: Record<keyof typeof PALETTES, { r: number; g: number; b: number }> = {
+  Rainbow: { r: 0.003, g: 0.003, b: 0.005 },
+  Sunset: { r: 0.008, g: 0.002, b: 0.003 },
+  Lagoon: { r: 0, g: 0.008, b: 0.03 },
+  Neon: { r: 0, g: 0, b: 0 },
+  Grayscale: { r: 0.006, g: 0.006, b: 0.006 },
+};
+/** `#0af` → `#00aaff`. */
+const long = (hex: string): string =>
+  hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
+type PaletteName = keyof typeof PALETTES;
+/**
+ * A palette's first, middle and last colors, each in its control's own notation (an
+ * `oklch()` string, a 0xRRGGBB number and a hex string), as the from, via and to values.
+ */
+const stopsOf = (name: PaletteName): { from: string; via: number; to: string } => {
+  const stops = PALETTES[name].slice(0, -1).map(long);
+  const [first = '#000000', mid = '#000000', last = '#000000'] = [
+    stops[0],
+    stops[Math.floor(stops.length / 2)],
+    stops.at(-1),
+  ];
+  const o = toOklch(first);
+  const from = o ? `oklch(${o.l.toFixed(3)} ${o.c.toFixed(3)} ${(o.h ?? 0).toFixed(1)})` : first;
+  return { from, via: Number.parseInt(mid.slice(1), 16), to: last };
+};
+/** Every Color value a palette sets, for presets. */
+const paletteValues = (name: PaletteName): Record<string, unknown> => {
+  const { from, via, to } = stopsOf(name);
+  return {
+    'Color/palette': name,
+    'Color/from': from,
+    'Color/via': via,
+    'Color/to': to,
+    'Color/background': BACKGROUNDS[name],
+  };
+};
+/**
+ * Shows the chosen palette in the from, via and to controls, and sets the background that
+ * goes with it. Custom keeps them all, so picking Custom starts from the palette you were on.
+ */
+const applyPalette = (): void => {
+  if (state.palette === 'Custom') return;
+  Object.assign(state, stopsOf(state.palette));
+  Object.assign(state.background, BACKGROUNDS[state.palette]);
+};
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -38,32 +101,34 @@ const SIDE = 512;
 const MAX = 250000;
 
 const state = {
-  /** Thousands of particles. */
-  particles: 49,
+  particles: 150000,
   speed: 1.6,
   seed: 7,
   paused: false,
-  mode: 'flow' as Mode,
+  shape: 'flow' as Shape,
   // Caption
   showCaption: true,
   title: 'Inspiration',
   credit: "Tyler Hobbs's Flow Fields",
   // Field
-  scale: 1.67,
-  curl: 4,
-  drift: 0.56,
+  detail: 4,
+  twist: 6,
+  morph: 0.56,
+  /** How fast the pattern drifts, and which way (0° is right, 90° is up). */
+  wind: 0.015,
+  heading: 30,
   // Color: one value in each notation the color control accepts
-  palette: 'Sunset' as keyof typeof PALETTES | 'Custom',
+  palette: 'Rainbow' as keyof typeof PALETTES | 'Custom',
   from: 'oklch(0.72 0.26 350)',
   via: 0xffcc00,
   to: '#00e5ff',
-  background: { r: 0.002, g: 0.001, b: 0.006 },
+  background: { r: 0.003, g: 0.003, b: 0.005 }, // Rainbow's
   cycle: 0.08,
   blend: 'glow' as Blend,
   // Trails
-  fade: 0.115,
+  fade: 0.3,
   width: 1,
-  dots: false,
+  dots: true,
   reseed() {
     state.seed = Math.floor(Math.random() * 1000);
     p.refresh();
@@ -72,71 +137,144 @@ const state = {
   burst() {
     reset = 2;
   },
-  randomize() {
-    state.scale = round(0.5 + Math.random() * 5);
-    state.curl = round(0.3 + Math.random() * 7);
+  shuffle() {
+    state.detail = round(0.5 + Math.random() * 5);
+    state.twist = round(0.3 + Math.random() * 7);
     state.speed = round(0.5 + Math.random() * 3);
-    state.mode = pick(MODE_NAMES);
+    state.shape = pick(SHAPE_NAMES);
     state.palette = pick(PALETTE_NAMES);
+    applyPalette();
     p.refresh();
-    syncCustom();
   },
 };
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 
 // --- Panel ---------------------------------------------------------------
-const p = panel({ title: 'Config' });
+applyPalette(); // the starting palette's colors are the controls' starting values
+const p = panel({ title: 'Controls', icon: icon(SlidersHorizontal) });
 search(p);
-number(p, state, 'particles', { min: 1, max: MAX / 1000, step: 1, label: 'particles (k)' });
-number(p, state, 'speed', { min: 0, max: 5, step: 0.01 });
-number(p, state, 'seed').onFinishChange(() => spawn()); // no range: drag sideways or type
-select(p, state, 'mode', { options: MODE_NAMES });
-checkbox(p, state, 'paused').listen(); // Space toggles it too
+const general = folder(p, 'General', { open: false, icon: icon(Settings) });
+number(general, state, 'particles', { min: 1000, max: MAX, step: 1000, compact: true });
+number(general, state, 'speed', { min: 0, max: 5, step: 0.01 });
+checkbox(general, state, 'paused').listen(); // Space toggles it too
 
-const field = folder(p, 'Field');
-number(field, state, 'scale', { min: 0.2, max: 8, step: 0.01 });
-number(field, state, 'curl', { min: 0, max: 8, step: 0.01 });
-number(field, state, 'drift', { min: 0, max: 1, step: 0.01 });
+const field = folder(p, 'Field', { open: false, icon: icon(Wind) });
+select(field, state, 'shape', { options: SHAPE_NAMES });
+number(field, state, 'seed').onFinishChange(() => spawn()); // no range: drag sideways or type
+number(field, state, 'detail', { min: 0.2, max: 8, step: 0.01 });
+number(field, state, 'twist', { min: 0, max: 8, step: 0.01 });
+number(field, state, 'morph', { min: 0, max: 1, step: 0.01 });
+number(field, state, 'wind', { min: 0, max: 0.2, step: 0.005 });
+number(field, state, 'heading', { min: 0, max: 360, step: 1, unit: '°' });
 
-const look = folder(p, 'Color');
+const look = folder(p, 'Color', { open: false, icon: icon(Palette) });
 const palette = select(look, state, 'palette', {
   options: [...PALETTE_NAMES, 'Custom'],
 });
-// The three stops are used only by the Custom palette, so they're disabled otherwise.
-const custom = [
-  color(look, state, 'from', { spaces: [oklch] }), // oklch() string
-  color(look, state, 'via'), // 0xRRGGBB number
-  color(look, state, 'to'), // hex string
-];
-const syncCustom = (): void => {
-  for (const c of custom) c.disable(state.palette !== 'Custom');
+// The three stops and the background show the chosen palette's. Editing one turns the
+// palette into Custom.
+const custom = {
+  from: color(look, state, 'from', { spaces: [oklch] }), // oklch() string
+  via: color(look, state, 'via'), // 0xRRGGBB number
+  to: color(look, state, 'to'), // hex string
 };
-palette.onChange(syncCustom);
-color(look, state, 'background'); // { r, g, b } object in linear sRGB
-number(look, state, 'cycle', { min: -0.5, max: 0.5, step: 0.01, label: 'color cycle' });
+const bgControl = color(look, state, 'background'); // { r, g, b } object in linear sRGB
+palette.onChange(() => {
+  applyPalette();
+  p.refresh();
+});
+/** Whether the colors still are the palette's: reset and presets set them too. */
+const isPalette = (name: PaletteName): boolean => {
+  const stops = stopsOf(name);
+  const bg = BACKGROUNDS[name];
+  return (
+    state.from === stops.from &&
+    state.via === stops.via &&
+    state.to === stops.to &&
+    (['r', 'g', 'b'] as const).every((c) => Math.abs(state.background[c] - bg[c]) < 1e-4)
+  );
+};
+for (const control of [custom.from, custom.via, custom.to, bgControl]) {
+  control.onChange(() => {
+    if (state.palette !== 'Custom' && !isPalette(state.palette)) palette.set('Custom');
+  });
+}
+number(look, state, 'cycle', { min: -0.5, max: 0.5, step: 0.01 });
 select(look, state, 'blend', {
   options: { Glow: 'glow', Screen: 'screen', Paint: 'paint', Subtract: 'subtract' },
 });
 
-const trails = folder(p, 'Trails');
+const trails = folder(p, 'Trails', { open: false, icon: icon(Spline) });
 number(trails, state, 'fade', { min: 0.01, max: 0.5, step: 0.005 });
-number(trails, state, 'width', { min: 0.3, max: 4, step: 0.1, label: 'line width' });
+number(trails, state, 'width', { min: 0.3, max: 4, step: 0.1 });
 checkbox(trails, state, 'dots');
 
-const words = folder(p, 'Caption', { open: false });
+const words = folder(p, 'Caption', { open: false, icon: icon(Captions) });
 checkbox(words, state, 'showCaption', { label: 'show' });
 text(words, state, 'title');
 text(words, state, 'credit', { multiline: true });
 
-const go = folder(p, 'Actions');
-button(go, state, 'burst', { label: 'Burst from the center', shortcut: 'b' });
-button(go, state, 'reseed', { label: 'New seed', shortcut: 'n' });
-button(go, state, 'randomize', { label: 'Randomize', shortcut: 'r' });
+const go = folder(p, 'Actions', { open: false, icon: icon(Zap) });
+button(go, state, 'burst', { label: 'Center burst', shortcut: 'b' });
+button(go, state, 'reseed', { label: 'Reseed', shortcut: 'n' });
+button(go, state, 'shuffle', { label: 'Shuffle all', shortcut: 'r' });
 
-fps(p, { open: false });
+fps(p, { open: false, icon: icon(Gauge) });
 persist(p, { key: 'vippa-flow-field' });
+// With a named palette, the colors are that palette's, whatever was saved.
+applyPalette();
+p.refresh();
+// Each preset sets the paths it names; paths only other presets name go back to their defaults.
+presets(
+  p,
+  {
+    'Neon contours': {
+      description: 'Glowing rainbow lines that gather into contours and glide. Heavier on the GPU.',
+      values: {
+        'General/particles': 150000,
+        'Field/detail': 4,
+        'Field/twist': 6,
+        'Field/wind': 0.015,
+        'Field/heading': 30,
+        ...paletteValues('Rainbow'),
+        'Trails/fade': 0.3,
+        'Trails/dots': true,
+      },
+    },
+    Tide: {
+      description: 'Wide currents in blue and violet, flowing slowly left.',
+      values: {
+        'General/speed': 1.1,
+        'Field/detail': 1.1,
+        'Field/twist': 2.4,
+        'Field/morph': 0.25,
+        'Field/wind': 0.04,
+        'Field/heading': 180,
+        ...paletteValues('Lagoon'),
+        'Trails/fade': 0.04,
+      },
+    },
+    Smoke: {
+      description: 'Gray swirls that billow and slowly rise, like smoke.',
+      values: {
+        'General/particles': 80000,
+        'General/speed': 1.3,
+        'Field/shape': 'smoke',
+        'Field/detail': 1.4,
+        'Field/twist': 2,
+        'Field/morph': 0.35,
+        'Field/wind': 0.03,
+        'Field/heading': 90,
+        ...paletteValues('Grayscale'),
+        'Color/blend': 'screen',
+        'Trails/fade': 0.025,
+        'Trails/width': 0.8,
+      },
+    },
+  },
+  { icon: icon(Sparkles), key: 'vippa-flow-field-preset' },
+);
 actions(p);
-syncCustom();
 
 // --- GPU setup -------------------------------------------------------------
 const canvas = document.querySelector('#stage') as HTMLCanvasElement;
@@ -344,11 +482,14 @@ function frame(now: number): void {
   U.f('uTime', time);
   U.f('uDt', dt);
   U.f('uSpeed', state.speed);
-  U.f('uScale', state.scale);
-  U.f('uCurl', state.curl);
-  U.f('uDrift', state.drift);
+  U.f('uDetail', state.detail);
+  U.f('uTwist', state.twist);
+  U.f('uMorph', state.morph);
   U.f('uAspect', w / h);
-  U.i('uMode', MODES[state.mode]);
+  U.i('uShape', SHAPES[state.shape]);
+  const rad = (state.heading * Math.PI) / 180;
+  // Screen y grows downward in the field, so "up" is negative y.
+  U.f('uWind', Math.cos(rad) * state.wind, -Math.sin(rad) * state.wind);
   U.i('uReset', reset);
   U.f('uPhase', ...phases);
   U.v3('uVortex', vortices);
@@ -381,7 +522,7 @@ function frame(now: number): void {
   D.f('uRes', w, h);
   D.f('uWidth', Math.max(1, state.width * dpr()));
   D.f('uOffset', offset);
-  const count = Math.min(state.particles * 1000, MAX);
+  const count = Math.min(state.particles, MAX);
   // More particles overlap more, so each one is dimmer: the picture keeps the same brightness.
   D.f('uGain', Math.min(1, 5000 / count) ** 0.6);
   gl.drawArrays(gl.TRIANGLES, 0, count * 6);

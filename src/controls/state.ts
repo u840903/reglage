@@ -25,6 +25,8 @@ export function walk(
 
 export const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
 export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
+/** Whether `e` differs from where `reset` would put it. */
+export const moved = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.base));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */
 export function load(e: Entry, value: unknown, user: boolean): void {
@@ -62,17 +64,28 @@ export function onFinishChange(
 
 /** The values that differ from the values their controls were created with, by path. */
 export function changes(container: Container): Record<string, unknown> {
+  return values(container, changed);
+}
+
+/** Every value inside `container`, or those `keep` accepts, by path. */
+export function values(
+  container: Container,
+  keep?: (e: Entry) => boolean,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [path, entry] of walk(internals(container))) {
-    if (changed(entry)) out[path] = copy(entry.read());
+    if (!keep || keep(entry)) out[path] = copy(entry.read());
   }
   return out;
 }
 
-/** Puts every control back to the value it was created with, firing callbacks as a user edit. */
+/**
+ * Puts every control back to the value it was created with, or to the value the chosen preset
+ * gave it, firing callbacks as a user edit.
+ */
 export function reset(container: Container): void {
   for (const entry of walk(internals(container)).values()) {
-    if (changed(entry)) load(entry, copy(entry.start), true);
+    if (moved(entry)) load(entry, copy(entry.base), true);
   }
 }
 

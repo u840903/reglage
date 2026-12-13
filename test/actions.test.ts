@@ -10,15 +10,15 @@ const panelButton = (p: ReturnType<typeof makePanel>, title: string): HTMLButton
   q<HTMLButtonElement>(p.root, `.rg-panel>summary>[title="${title}"]`);
 
 describe('actions', () => {
-  test('puts copy and reset in the panel header, disabled until something changes', () => {
+  test('puts copy and reset in the panel header; reset is disabled until something changes', () => {
     const p = makePanel();
     const f = folder(p, 'F');
     const a = checkbox(f, { a: false }, 'a');
     actions(p);
-    const copy = panelButton(p, 'Copy all changes');
+    const copy = panelButton(p, 'Copy all values');
     const reset = panelButton(p, 'Reset all');
     expect(copy.parentElement).toBe(q(p.root, '.rg-panel>summary'));
-    expect(copy.disabled).toBe(true);
+    expect(copy.disabled).toBe(false);
     expect(reset.disabled).toBe(true);
     q<HTMLInputElement>(a.element, 'input').click();
     expect(copy.disabled).toBe(false);
@@ -40,18 +40,19 @@ describe('actions', () => {
     expect(reset.disabled).toBe(true);
   });
 
-  test('Copy all changes writes them as JSON keyed by full path', async () => {
+  test('Copy all values writes every value as JSON keyed by full path', async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(write);
     const p = makePanel();
     const f = folder(p, 'Maze');
     const c = checkbox(f, { walls: false }, 'walls');
+    number(p, { n: 3 }, 'n');
     actions(p);
     q<HTMLInputElement>(c.element, 'input').click();
-    const copy = panelButton(p, 'Copy all changes');
+    const copy = panelButton(p, 'Copy all values');
     copy.click();
     await vi.waitFor(() => expect(copy.classList.contains('rg-done')).toBe(true));
-    expect(write).toHaveBeenCalledWith('{\n  "Maze/walls": true\n}');
+    expect(write).toHaveBeenCalledWith('{\n  "Maze/walls": true,\n  "n": 3\n}');
   });
 
   test('dispose removes the buttons, and disposing the panel disposes it', () => {
@@ -93,23 +94,23 @@ describe('actions', () => {
     expect(undo(late)).not.toBeNull();
   });
 
-  test('each section copy button copies only that section, by property name', async () => {
+  test('each section copy button copies all of that section, by property name', async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(write);
     const p = makePanel();
     const physics = folder(p, 'Physics');
     const render = folder(p, 'Render');
     const drag = checkbox(physics, { drag: false }, 'drag');
+    number(physics, { mass: 2 }, 'mass');
     const scale = checkbox(render, { scale: false }, 'scale');
     actions(p);
     const copyBtn = physics.element.querySelector<HTMLButtonElement>('.rg-undo[title^=Copy]');
-    expect(copyBtn?.disabled).toBe(true);
+    expect(copyBtn?.disabled).toBe(false);
     q<HTMLInputElement>(drag.element, 'input').click();
     q<HTMLInputElement>(scale.element, 'input').click();
-    expect(copyBtn?.disabled).toBe(false);
     copyBtn?.click();
     await vi.waitFor(() => expect(copyBtn?.classList.contains('rg-done')).toBe(true));
-    expect(write).toHaveBeenCalledWith('{\n  "drag": true\n}');
+    expect(write).toHaveBeenCalledWith('{\n  "drag": true,\n  "mass": 2\n}');
     expect(physics.element.open).toBe(true);
   });
 
@@ -132,9 +133,22 @@ describe('actions', () => {
     const sectionCopy = f.element.querySelector<HTMLButtonElement>('.rg-undo[title^=Copy]');
     sectionCopy?.click();
     await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(true));
-    panelButton(p, 'Copy all changes').click();
+    panelButton(p, 'Copy all values').click();
     await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(false), {
       timeout: 2000,
     });
   });
+});
+
+test("the panel's Copy and Reset are text buttons, hidden while the panel is closed", () => {
+  const p = makePanel();
+  number(p, { v: 1 }, 'v');
+  actions(p);
+  const copy = panelButton(p, 'Copy all values');
+  const reset = panelButton(p, 'Reset all');
+  expect([copy.textContent, reset.textContent]).toEqual(['Copy', 'Reset']);
+  expect(getComputedStyle(copy).display).not.toBe('none');
+  p.open(false);
+  expect(getComputedStyle(copy).display).toBe('none');
+  expect(getComputedStyle(reset).display).toBe('none');
 });
