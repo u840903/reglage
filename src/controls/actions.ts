@@ -5,7 +5,7 @@ import { internals, sectionOf } from '../core/types.js';
 import { BUTTON_CSS } from './button.js';
 import { changed, changes, onFinishChange, reset, walk } from './state.js';
 
-const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--l);background:var(--bg)}
+const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;border-radius:0 0 var(--r) var(--r);display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--l);background:var(--bg)}
 .rg-actions .rg-btn{height:24px}
 .rg-undo{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:0 0;color:var(--mu);cursor:pointer;transition:color .15s,background .15s}
 .rg-undo svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}

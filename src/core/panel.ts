@@ -51,11 +51,12 @@ export function panel(options: PanelOptions = {}): Panel {
   root.append(details);
 
   if (!options.container) {
-    host.style.setProperty('position', 'fixed');
-    host.style.setProperty('top', '16px');
-    host.style.setProperty('right', '16px');
-    host.style.setProperty('z-index', '2147483000');
-    details.classList.add('rg-fixed');
+    // The host scrolls, not the panel, so the scrollbar sits in the host's right padding,
+    // outside the panel. The top and left padding leave room for the panel's shadow; the
+    // scroll area ends 16px above the bottom edge, so nothing shows below a sticky footer.
+    // The panel sits 16px from the top and right edges.
+    host.style.cssText =
+      'position:fixed;top:8px;right:6px;z-index:2147483000;box-sizing:border-box;max-height:calc(100vh - 24px);padding:8px 10px 0 16px;overflow:auto;scrollbar-width:thin';
   }
   if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);
   const lw = options.labelWidth;
