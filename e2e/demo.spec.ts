@@ -10,7 +10,7 @@ test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   const particles = page.locator('[data-control=number] input[type=range]').first();
   await particles.focus();
   for (let i = 0; i < 10; i++) await particles.press('ArrowRight');
-  await expect.poll(async () => (await demo(page)).particles).toBe(4000);
+  await expect.poll(async () => (await demo(page)).particles).toBe(70);
 
   // Space and R are the demo's own shortcuts; typing them in the panel must not reach the page.
   const seed = (await demo(page)).seed;
@@ -31,7 +31,7 @@ test('demo: slider, key isolation, text and reset all', async ({ page }) => {
     .toBe('Creator: Jan K. Griffioen-Järfalk!');
 
   await page.getByRole('button', { name: 'Reset all' }).click();
-  await expect.poll(async () => (await demo(page)).particles).toBe(3000);
+  await expect.poll(async () => (await demo(page)).particles).toBe(60);
   await expect
     .poll(async () => (await demo(page)).credit)
     .toBe('Creator: Jan K. Griffioen-Järfalk');

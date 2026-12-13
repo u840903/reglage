@@ -1,4 +1,5 @@
-// A full-screen flow field: particles ride a moving vector field and leave colored trails.
+// A full-screen flow field on the GPU: particles ride a moving vector field and leave
+// colored trails.
 // The panel drives every part of it, and uses every kind of control vippa has.
 import { color, oklch } from '../src/color.ts';
 import {
@@ -14,8 +15,10 @@ import {
   select,
   text,
 } from '../src/index.ts';
+import { FADE_FS, FULLSCREEN, PARTICLE_FS, PARTICLE_VS, UPDATE } from './shaders.ts';
 
 type Mode = 'flow' | 'orbit' | 'vortex';
+type Blend = 'glow' | 'screen' | 'paint' | 'subtract';
 
 const PALETTES = {
   Rainbow: ['#ff2d55', '#ff9500', '#ffd60a', '#30d158', '#0af', '#5e5ce6', '#bf5af2', '#ff2d55'],
@@ -26,8 +29,13 @@ const PALETTES = {
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
+/** Particle state is a SIDE × SIDE texture, so this is the most the slider allows. */
+const SIDE = 512;
+const MAX = 250000;
+
 const state = {
-  particles: 3000,
+  /** Thousands of particles. */
+  particles: 60,
   speed: 1.6,
   seed: 7,
   paused: false,
@@ -47,7 +55,7 @@ const state = {
   to: '#00e5ff',
   background: { r: 0.002, g: 0.001, b: 0.006 },
   cycle: 0.08,
-  blend: 'lighter' as GlobalCompositeOperation,
+  blend: 'glow' as Blend,
   // Trails
   fade: 0.06,
   width: 1.2,
@@ -58,12 +66,7 @@ const state = {
     spawn();
   },
   burst() {
-    for (const q of swarm) {
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * 0.08;
-      q.x = q.px = 0.5 + Math.cos(a) * r;
-      q.y = q.py = 0.5 + Math.sin(a) * r;
-    }
+    reset = 2;
   },
   randomize() {
     state.scale = round(0.5 + Math.random() * 5);
@@ -80,7 +83,7 @@ const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 // --- Panel ---------------------------------------------------------------
 const p = panel({ title: 'vippa' });
 search(p);
-number(p, state, 'particles', { min: 100, max: 8000, step: 100 });
+number(p, state, 'particles', { min: 1, max: MAX / 1000, step: 1, label: 'particles (k)' });
 number(p, state, 'speed', { min: 0, max: 5, step: 0.01 });
 number(p, state, 'seed').onFinishChange(() => spawn()); // no range: drag sideways or type
 select(p, state, 'mode', { options: ['flow', 'orbit', 'vortex'] });
@@ -108,7 +111,7 @@ palette.onChange(syncCustom);
 color(look, state, 'background'); // { r, g, b } object in linear sRGB
 number(look, state, 'cycle', { min: -0.5, max: 0.5, step: 0.01, label: 'color cycle' });
 select(look, state, 'blend', {
-  options: { Glow: 'lighter', Screen: 'screen', Paint: 'source-over', Difference: 'difference' },
+  options: { Glow: 'glow', Screen: 'screen', Paint: 'paint', Subtract: 'subtract' },
 });
 
 const trails = folder(p, 'Trails');
@@ -131,22 +134,87 @@ actions(p);
 persist(p, { key: 'vippa-demo' });
 syncCustom();
 
-// --- Field ---------------------------------------------------------------
+// --- GPU setup -------------------------------------------------------------
 const canvas = document.querySelector('#stage') as HTMLCanvasElement;
-const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-let w = 0;
-let h = 0;
-const dpr = (): number => Math.min(devicePixelRatio, 2);
-
-interface Particle {
-  x: number;
-  y: number;
-  px: number;
-  py: number;
-  life: number;
+// preserveDrawingBuffer keeps last frame's picture, which the fade pass then dims into trails.
+const gl = canvas.getContext('webgl2', {
+  preserveDrawingBuffer: true,
+  alpha: false,
+  antialias: false,
+  premultipliedAlpha: true,
+}) as WebGL2RenderingContext;
+if (!gl?.getExtension('EXT_color_buffer_float')) {
+  document.body.textContent = 'This demo needs WebGL2 with float render targets.';
+  throw new Error('WebGL2 float render targets unavailable');
 }
-let swarm: Particle[] = [];
 
+function program(vs: string, fs: string): WebGLProgram {
+  const prog = gl.createProgram();
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, vs],
+    [gl.FRAGMENT_SHADER, fs],
+  ] as const) {
+    const sh = gl.createShader(type) as WebGLShader;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(sh) ?? '');
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(prog) ?? '');
+  return prog;
+}
+
+/** Uniform setter: looks each location up once. */
+function uniforms(prog: WebGLProgram) {
+  const cache = new Map<string, WebGLUniformLocation | null>();
+  const at = (name: string) => {
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(prog, name));
+    return cache.get(name) ?? null;
+  };
+  return {
+    f: (name: string, ...v: number[]) => {
+      const l = at(name);
+      if (v.length === 1) gl.uniform1f(l, v[0] as number);
+      else if (v.length === 2) gl.uniform2f(l, v[0] as number, v[1] as number);
+      else gl.uniform4f(l, v[0] as number, v[1] as number, v[2] as number, v[3] as number);
+    },
+    i: (name: string, v: number) => gl.uniform1i(at(name), v),
+    v3: (name: string, v: number[]) => gl.uniform3fv(at(name), v),
+  };
+}
+
+const update = program(FULLSCREEN, UPDATE);
+const draw = program(PARTICLE_VS, PARTICLE_FS);
+const fade = program(FULLSCREEN, FADE_FS);
+const U = uniforms(update);
+const D = uniforms(draw);
+const F = uniforms(fade);
+gl.bindVertexArray(gl.createVertexArray());
+
+/** Two state textures, swapped every frame: read one, write the other. */
+function stateTexture(data: Float32Array | null): { tex: WebGLTexture; fb: WebGLFramebuffer } {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, SIDE, SIDE, 0, gl.RGBA, gl.FLOAT, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fb };
+}
+const seedData = new Float32Array(SIDE * SIDE * 4);
+for (let i = 0; i < SIDE * SIDE; i++) {
+  seedData.set([Math.random(), Math.random(), Math.random() * 4, 1], i * 4);
+}
+let read = stateTexture(seedData);
+let write = stateTexture(null);
+
+// --- Field ---------------------------------------------------------------
 /** A small seeded random generator, so a seed always gives the same field. */
 function rng(seed: number): () => number {
   let s = Math.floor(seed) >>> 0 || 1;
@@ -158,66 +226,32 @@ function rng(seed: number): () => number {
   };
 }
 
-let phases: number[] = [];
-let vortices: { x: number; y: number; spin: number }[] = [];
+let phases = [0, 0, 0, 0];
+let vortices: number[] = [];
+/** 0: nothing, 1: respawn every particle, 2: burst from the center. Applied on the next step. */
+let reset = 0;
 function spawn(): void {
   const r = rng(state.seed);
-  phases = Array.from({ length: 4 }, () => r() * Math.PI * 2);
-  vortices = Array.from({ length: 5 }, () => ({ x: r(), y: r(), spin: r() < 0.5 ? -1 : 1 }));
-  swarm = [];
-}
-
-const fresh = (q: Partial<Particle> = {}): Particle => {
-  const x = Math.random();
-  const y = Math.random();
-  return Object.assign(q, { x, y, px: x, py: y, life: 40 + Math.random() * 200 });
-};
-
-/** Direction of the field at (x, y), in radians. Coordinates run 0..1 across the screen. */
-function angle(x: number, y: number, t: number): number {
-  const s = state.scale;
-  const [a = 0, b = 0, c = 0, d = 0] = phases;
-  const wave =
-    Math.sin(x * s * 3 + a + t * state.drift) +
-    Math.sin(y * s * 2.3 + b - t * state.drift * 0.7) +
-    Math.sin((x + y) * s * 1.7 + c) * 0.6 +
-    Math.cos((x - y) * s * 2.9 + d + t * state.drift * 0.4) * 0.4;
-  if (state.mode === 'flow') return wave * state.curl;
-  const aspect = w / h;
-  if (state.mode === 'orbit') {
-    return Math.atan2(y - 0.5, (x - 0.5) * aspect) + Math.PI / 2 + wave * state.curl * 0.35;
-  }
-  let vx = 0;
-  let vy = 0;
-  for (const v of vortices) {
-    const dx = (x - v.x) * aspect;
-    const dy = y - v.y;
-    const f = v.spin / (dx * dx + dy * dy + 0.01);
-    vx -= dy * f;
-    vy += dx * f;
-  }
-  return Math.atan2(vy, vx) + wave * state.curl * 0.25;
+  phases = [r(), r(), r(), r()].map((v) => v * Math.PI * 2);
+  vortices = Array.from({ length: 5 }, () => [r(), r(), r() < 0.5 ? -1 : 1]).flat();
+  reset = 1;
 }
 
 // --- Color ---------------------------------------------------------------
-const BINS = 48;
+const STRIP = 256;
 const strip = document.createElement('canvas');
-strip.width = BINS;
+strip.width = STRIP;
 strip.height = 1;
-const sg = strip.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
-let bins: string[] = [];
+const sg = strip.getContext('2d') as CanvasRenderingContext2D;
+const paletteTex = gl.createTexture();
 let paletteKey = '';
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 const toSrgb = (c: number): number =>
-  Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
-const background = (): string => {
-  const { r, g: green, b } = state.background;
-  return `rgb(${toSrgb(r)} ${toSrgb(green)} ${toSrgb(b)})`;
-};
+  c <= 0.0031308 ? c * 12.92 : 1.055 * Math.max(0, c) ** (1 / 2.4) - 0.055;
 
-/** Paints the palette into a 48-pixel strip and reads back one color per bin. */
-function updateBins(): void {
+/** Paints the palette into a strip and uploads it as a texture, when it has changed. */
+function updatePalette(): void {
   const list =
     state.palette === 'Custom'
       ? [state.from, hex(state.via), state.to, state.from]
@@ -225,29 +259,19 @@ function updateBins(): void {
   const key = list.join();
   if (key === paletteKey) return;
   paletteKey = key;
-  const grad = sg.createLinearGradient(0, 0, BINS, 0);
+  const grad = sg.createLinearGradient(0, 0, STRIP, 0);
   list.forEach((c, i) => {
     grad.addColorStop(i / (list.length - 1), c);
   });
-  sg.clearRect(0, 0, BINS, 1);
   sg.fillStyle = grad;
-  sg.fillRect(0, 0, BINS, 1);
-  const px = sg.getImageData(0, 0, BINS, 1).data;
-  bins = Array.from(
-    { length: BINS },
-    (_, i) => `rgb(${px[i * 4]} ${px[i * 4 + 1]} ${px[i * 4 + 2]})`,
-  );
+  sg.fillRect(0, 0, STRIP, 1);
+  gl.bindTexture(gl.TEXTURE_2D, paletteTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
 }
 
-// --- Drawing -------------------------------------------------------------
-function fill(alpha: number): void {
-  g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = alpha;
-  g.fillStyle = background();
-  g.fillRect(0, 0, w, h);
-  g.globalAlpha = 1;
-}
-
+// --- Caption -------------------------------------------------------------
 const caption = document.querySelector('#caption') as HTMLElement;
 const [captionTitle, captionCredit] = caption.children as unknown as [HTMLElement, HTMLElement];
 /** Copies the caption settings into the box, touching the page only when they changed. */
@@ -257,11 +281,29 @@ function showCaption(): void {
   caption.hidden = !state.showCaption || !(state.title + state.credit).trim();
 }
 
-function resize(): void {
-  w = canvas.width = Math.round(innerWidth * dpr());
-  h = canvas.height = Math.round(innerHeight * dpr());
-  fill(1);
+// --- Frame ---------------------------------------------------------------
+const dpr = (): number => Math.min(devicePixelRatio, 2);
+function background(alpha: number): void {
+  const { r, g, b } = state.background;
+  gl.useProgram(fade);
+  F.f('uColor', toSrgb(r), toSrgb(g), toSrgb(b), alpha);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+function resize(): void {
+  canvas.width = Math.round(innerWidth * dpr());
+  canvas.height = Math.round(innerHeight * dpr());
+  gl.disable(gl.BLEND);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  background(1);
+}
+
+const BLENDS: Record<Blend, [number, number, number]> = {
+  glow: [gl.FUNC_ADD, gl.ONE, gl.ONE],
+  screen: [gl.FUNC_ADD, gl.ONE, gl.ONE_MINUS_SRC_COLOR],
+  paint: [gl.FUNC_ADD, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
+  subtract: [gl.FUNC_REVERSE_SUBTRACT, gl.ONE, gl.ONE],
+};
+const MODES: Record<Mode, number> = { flow: 0, orbit: 1, vortex: 2 };
 
 let last = performance.now();
 let time = 0;
@@ -272,49 +314,66 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   showCaption();
   if (state.paused) return;
-  updateBins();
+  updatePalette();
   time += dt;
-  offset = (((offset + state.cycle * dt * BINS) % BINS) + BINS) % BINS;
-  while (swarm.length < state.particles) swarm.push(fresh());
-  swarm.length = state.particles;
+  offset = (((offset + state.cycle * dt) % 1) + 1) % 1;
+  const w = canvas.width;
+  const h = canvas.height;
 
-  fill(state.fade);
-  g.globalCompositeOperation = state.blend;
-  g.lineWidth = state.width * dpr();
-  g.lineCap = 'round';
-  const step = state.speed * 0.1 * dt;
-  const r = state.width * dpr();
-  const paths = Array.from({ length: BINS }, () => new Path2D());
-  for (const q of swarm) {
-    q.px = q.x;
-    q.py = q.y;
-    const a = angle(q.x, q.y, time);
-    q.x += Math.cos(a) * step * (h / w);
-    q.y += Math.sin(a) * step;
-    if (--q.life < 0 || q.x < 0 || q.x > 1 || q.y < 0 || q.y > 1) {
-      fresh(q);
-      continue;
-    }
-    // Color comes from position, so bands of color sweep across the screen.
-    const path = paths[Math.floor(((q.x + q.y) * 0.5 * BINS + offset) % BINS)] as Path2D;
-    if (state.dots) {
-      path.moveTo(q.x * w + r, q.y * h);
-      path.arc(q.x * w, q.y * h, r, 0, Math.PI * 2);
-    } else {
-      path.moveTo(q.px * w, q.py * h);
-      path.lineTo(q.x * w, q.y * h);
-    }
-  }
-  paths.forEach((path, i) => {
-    const c = bins[i] as string;
-    if (state.dots) {
-      g.fillStyle = c;
-      g.fill(path);
-    } else {
-      g.strokeStyle = c;
-      g.stroke(path);
-    }
-  });
+  // 1. Step every particle into the other state texture.
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, write.fb);
+  gl.viewport(0, 0, SIDE, SIDE);
+  gl.useProgram(update);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, read.tex);
+  U.i('uState', 0);
+  U.f('uTime', time);
+  U.f('uDt', dt);
+  U.f('uSpeed', state.speed);
+  U.f('uScale', state.scale);
+  U.f('uCurl', state.curl);
+  U.f('uDrift', state.drift);
+  U.f('uAspect', w / h);
+  U.i('uMode', MODES[state.mode]);
+  U.i('uReset', reset);
+  U.f('uPhase', ...phases);
+  U.v3('uVortex', vortices);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  reset = 0;
+
+  // 2. Dim the picture toward the background, then draw each particle's step on top.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, w, h);
+  gl.enable(gl.BLEND);
+  gl.blendEquation(gl.FUNC_ADD);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  background(state.fade);
+
+  const [eq, src, dst] = BLENDS[state.blend];
+  gl.blendEquation(eq);
+  gl.blendFunc(src, dst);
+  gl.useProgram(draw);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, read.tex);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, write.tex);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, paletteTex);
+  D.i('uPrev', 0);
+  D.i('uCur', 1);
+  D.i('uPalette', 2);
+  D.i('uSide', SIDE);
+  D.i('uDots', state.dots ? 1 : 0);
+  D.f('uRes', w, h);
+  D.f('uWidth', Math.max(1, state.width * dpr()));
+  D.f('uOffset', offset);
+  const count = Math.min(state.particles * 1000, MAX);
+  // More particles overlap more, so each one is dimmer: the picture keeps the same brightness.
+  D.f('uGain', Math.min(1, 5000 / count) ** 0.6);
+  gl.drawArrays(gl.TRIANGLES, 0, count * 6);
+
+  [read, write] = [write, read];
 }
 
 // --- Keys: vippa keeps typing inside the panel from reaching these --------
