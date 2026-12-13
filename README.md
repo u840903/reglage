@@ -39,7 +39,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -77,7 +77,7 @@ onFinishChange(maze, () => rebuildMaze());
 actions(p);                             // copy and reset buttons in each header
 ```
 
-- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: a copy icon puts that section's changed values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and a reset icon puts them back. Each is disabled while nothing it covers has changed. Call `refresh()` on it after changing values from code.
+- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: a copy icon puts that section's changed values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and a reset icon puts them back. Each is disabled while nothing it covers has changed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
 - `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
 - `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.
@@ -105,6 +105,10 @@ Key events from panel controls don't reach the page's bubble-phase listeners, ex
 
 The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-header-bg`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
 
+## Examples
+
+[`examples/flow-field`](https://github.com/u840903/vippa/tree/main/examples/flow-field) is a full-screen WebGL2 flow field with up to 250,000 particles, driven by a panel that uses every control type, `search`, `actions`, `fps`, `persist` and button shortcuts. Run `pnpm examples` and open the printed address.
+
 ## Development
 
 Requires Node 22.18 or later and pnpm.
@@ -129,7 +133,7 @@ The design (written while the project was called reglage) is in [docs/designs](h
 
 ## Credits
 
-Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org).
+Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org). The flow-field example is inspired by Tyler Hobbs's essay [Flow Fields](https://www.tylerxhobbs.com/words/flow-fields).
 
 ## License
 
