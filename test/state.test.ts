@@ -29,6 +29,7 @@ function memory(initial?: Record<string, unknown>) {
 }
 
 const click = (el: HTMLElement): void => q<HTMLInputElement>(el, 'input').click();
+const tick = (): Promise<void> => Promise.resolve();
 
 describe('onFinishChange on a container', () => {
   test('fires for edits anywhere inside, with the path relative to the container', () => {
@@ -151,7 +152,7 @@ describe('persist', () => {
     expect(changes(p)).toEqual({ 'Maze/size': 12, 'Maze/walls': true, tint: '#00f' });
   });
 
-  test('saves changes after each committed edit, and stops when unsubscribed', () => {
+  test('saves changes after each committed edit, and stops when unsubscribed', async () => {
     const p = makePanel();
     const obj = { a: false, b: false };
     const ca = checkbox(p, obj, 'a');
@@ -159,11 +160,14 @@ describe('persist', () => {
     const storage = memory();
     const stop = persist(p, { key: 'k', storage });
     click(ca.element);
+    await tick();
     expect(JSON.parse(storage.data.get('k') ?? '')).toEqual({ a: true });
     reset(p);
+    await tick();
     expect(JSON.parse(storage.data.get('k') ?? '')).toEqual({});
     stop();
     click(cb.element);
+    await tick();
     expect(JSON.parse(storage.data.get('k') ?? '')).toEqual({});
   });
 
@@ -199,13 +203,29 @@ describe('persist', () => {
     expect(tint).toEqual({ r: 0, g: 0, b: 1 });
   });
 
-  test('uses localStorage by default', () => {
+  test('reset with many changes saves once', async () => {
+    const p = makePanel();
+    const obj = { a: false, b: false, c: false };
+    const rows = (['a', 'b', 'c'] as const).map((k) => checkbox(p, obj, k));
+    const storage = memory();
+    const setItem = vi.spyOn(storage, 'setItem');
+    persist(p, { key: 'k', storage });
+    for (const r of rows) click(r.element);
+    await tick();
+    setItem.mockClear();
+    reset(p);
+    await tick();
+    expect(setItem).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses localStorage by default', async () => {
     const p = makePanel();
     const obj = { b: false };
     const c = checkbox(p, obj, 'b');
     localStorage.removeItem('vippa-test');
     persist(p, { key: 'vippa-test' });
     click(c.element);
+    await tick();
     expect(localStorage.getItem('vippa-test')).toBe('{"b":true}');
     localStorage.removeItem('vippa-test');
   });

@@ -1,16 +1,22 @@
 import { adopt } from '../core/styles.js';
 import type { Container } from '../core/types.js';
 import { internals } from '../core/types.js';
+import { folder } from './folder.js';
 
-const CSS = `/*rg:fps*/.rg-fps{display:flex;flex-direction:column;gap:2px}
-.rg-fps output{font-variant-numeric:tabular-nums}
-.rg-fps canvas{display:block;width:100%;height:24px;color:var(--vippa-accent,#4c9eff)}`;
+const CSS = `/*rg:fps*/.rg-fps{flex-direction:column;align-items:stretch;gap:6px}
+.rg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rg-stats div{display:flex;flex-direction:column;gap:1px;padding:4px 6px;border-radius:5px;background:var(--f)}
+.rg-stats span{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
+.rg-stats output{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.rg-fps canvas{display:block;width:100%;height:40px;background:var(--f);color:var(--a)}`;
 
 const WINDOW_MS = 500;
 const SAMPLES = 60;
+const STATS = ['now', 'avg', 'min', 'max'];
 
 export interface FpsMonitor {
-  readonly element: HTMLElement;
+  /** The monitor's section. */
+  readonly element: HTMLDetailsElement;
   /**
    * Counts one frame. Call it once per frame your app renders to measure those frames;
    * until the first call, the monitor counts browser animation frames.
@@ -19,51 +25,75 @@ export interface FpsMonitor {
   dispose(): void;
 }
 
-/** Shows frames per second, the slowest frame of each half second, and a graph. */
-export function fps(parent: Container, options: { label?: string } = {}): FpsMonitor {
-  const section = internals(parent);
-  adopt(section.root, 'fps', CSS);
+/**
+ * Adds a collapsible section with frames per second: the current rate and the average, lowest
+ * and highest rate of the last 30 seconds, over a graph of that period.
+ */
+export function fps(
+  parent: Container,
+  options: { label?: string; open?: boolean } = {},
+): FpsMonitor {
+  const section = folder(parent, options.label ?? 'FPS', { open: options.open });
+  const inner = internals(section);
+  adopt(inner.root, 'fps', CSS);
   const row = document.createElement('div');
   row.className = 'rg-row';
   row.dataset.control = 'fps';
-  const label = document.createElement('span');
-  label.textContent = options.label ?? 'FPS';
   const widget = document.createElement('div');
   widget.className = 'rg-widget rg-fps';
-  const out = document.createElement('output');
-  out.textContent = '– fps';
+  const stats = document.createElement('div');
+  stats.className = 'rg-stats';
+  const outs = STATS.map((name) => {
+    const cell = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = name;
+    const out = document.createElement('output');
+    // Updating one text node is a characterData change, so it doesn't wake childList observers.
+    const value = document.createTextNode('–');
+    out.append(value);
+    cell.append(label, out);
+    stats.append(cell);
+    return value;
+  });
   const canvas = document.createElement('canvas');
-  canvas.width = SAMPLES * 2;
-  canvas.height = 24;
-  widget.append(out, canvas);
-  row.append(label, widget);
+  widget.append(stats, canvas);
+  row.append(widget);
 
   const history: number[] = [];
   let manual = false;
   let frames = 0;
   let start = performance.now();
-  let last = start;
-  let worst = 0;
   let rafId = 0;
   let disposed = false;
 
-  const count = (now: number): void => {
-    frames += 1;
-    worst = Math.max(worst, now - last);
-    last = now;
-  };
-
+  let ctx: CanvasRenderingContext2D | null = null;
   const draw = (): void => {
-    const ctx = canvas.getContext('2d');
+    ctx ??= canvas.getContext('2d');
     if (!ctx) return;
-    const { width, height } = canvas;
-    const top = Math.max(60, ...history);
+    const scale = devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+    const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const top = Math.max(60, ...history) * 1.15;
+    const step = width / (SAMPLES - 1);
+    const x0 = width - (history.length - 1) * step;
+    const y = (v: number): number => height - (v / top) * height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = getComputedStyle(canvas).color;
-    history.forEach((v, i) => {
-      const h = Math.max(1, (v / top) * height);
-      ctx.fillRect(width - (history.length - i) * 2, height - h, 1, h);
-    });
+    if (history.length < 2) return;
+    ctx.beginPath();
+    for (const [i, v] of history.entries()) ctx.lineTo(x0 + i * step, y(v));
+    ctx.strokeStyle = ctx.fillStyle = getComputedStyle(canvas).color;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.lineTo(width, height);
+    ctx.lineTo(x0, height);
+    ctx.globalAlpha = 0.18;
+    ctx.fill();
+    ctx.globalAlpha = 1;
   };
 
   const flush = (now: number): void => {
@@ -72,47 +102,50 @@ export function fps(parent: Container, options: { label?: string } = {}): FpsMon
     // A long gap (hidden tab, paused debugger) starts a new window instead of showing a dip.
     if (elapsed < WINDOW_MS * 4) {
       const rate = (frames * 1000) / elapsed;
-      out.textContent = `${Math.round(rate)} fps · ${worst.toFixed(1)} ms max`;
       history.push(rate);
       if (history.length > SAMPLES) history.shift();
-      draw();
+      if (section.element.open) {
+        const avg = history.reduce((a, b) => a + b, 0) / history.length;
+        const values = [rate, avg, Math.min(...history), Math.max(...history)];
+        for (const [i, v] of values.entries()) {
+          const out = outs[i];
+          if (out) out.data = String(Math.round(v));
+        }
+        draw();
+      }
     }
     frames = 0;
-    worst = 0;
     start = now;
   };
 
   const loop = (now: number): void => {
-    if (!manual) count(now);
+    if (!manual) frames += 1;
     flush(now);
     rafId = requestAnimationFrame(loop);
   };
 
   const handle: FpsMonitor = {
-    element: row,
+    element: section.element,
     tick() {
       if (disposed) return;
-      const now = performance.now();
       if (!manual) {
         manual = true;
         frames = 0;
-        worst = 0;
-        start = last = now;
+        start = performance.now();
         return;
       }
-      count(now);
+      frames += 1;
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(rafId);
-      row.remove();
-      section.children.delete(child);
+      section.dispose();
     },
   };
-  const child = { refresh() {}, dispose: () => handle.dispose() };
-  section.mount(row);
-  section.children.add(child);
+  inner.body.append(row);
+  // Disposing the section (directly or through its parent) stops the loop too.
+  inner.children.add({ refresh() {}, dispose: () => handle.dispose() });
   rafId = requestAnimationFrame(loop);
   return handle;
 }

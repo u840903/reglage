@@ -1,3 +1,4 @@
+import { report } from './control.js';
 import { installKeyIsolation } from './isolation.js';
 import { adopt, BASE_CSS } from './styles.js';
 import type { Child, FinishListener, Panel, PanelOptions } from './types.js';
@@ -13,8 +14,9 @@ export function createSection(
   details.className = className;
   details.open = open;
   const summary = document.createElement('summary');
-  summary.className = 'rg-title';
-  summary.textContent = title;
+  const name = document.createElement('span');
+  name.textContent = title;
+  summary.append(name);
   const body = document.createElement('div');
   body.className = 'rg-children';
   details.append(summary, body);
@@ -27,7 +29,7 @@ export function emit(listeners: Set<FinishListener>, value: unknown, path: strin
     try {
       cb(value, path);
     } catch (error) {
-      console.error('[vippa]', error);
+      report(error);
     }
   }
 }
@@ -50,12 +52,16 @@ export function panel(options: PanelOptions = {}): Panel {
 
   if (!options.container) {
     host.style.setProperty('position', 'fixed');
-    host.style.setProperty('top', '8px');
+    host.style.setProperty('top', '16px');
     host.style.setProperty('right', '16px');
     host.style.setProperty('z-index', '2147483000');
     details.classList.add('rg-fixed');
   }
   if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);
+  const lw = options.labelWidth;
+  if (lw !== undefined) {
+    host.style.setProperty('--vippa-label-width', typeof lw === 'number' ? `${lw}px` : lw);
+  }
   installKeyIsolation(root, signal);
 
   let disposed = false;
@@ -80,7 +86,7 @@ export function panel(options: PanelOptions = {}): Panel {
   setInternals(handle, {
     root,
     signal,
-    mount: (row) => body.append(row),
+    body,
     children,
     name: '',
     finish,

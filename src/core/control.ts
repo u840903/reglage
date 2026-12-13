@@ -1,6 +1,6 @@
 import { unwatch, type Watched, watch } from './listen.js';
 import type { Container, Control } from './types.js';
-import { entries, internals } from './types.js';
+import { entries, internals, names } from './types.js';
 
 export interface RenderContext<V> {
   readonly id: string;
@@ -77,7 +77,7 @@ export function createControl<V>(
   if (label !== null) {
     const labelEl = document.createElement('label');
     labelEl.htmlFor = id;
-    labelEl.textContent = label;
+    labelEl.textContent = labelEl.title = label;
     row.append(labelEl);
   }
   const widget = document.createElement('div');
@@ -102,6 +102,8 @@ export function createControl<V>(
       }
     }
   };
+  // Set before rendering, so a control can replace it (a button adds its text).
+  names.set(row, `${label ?? ''} ${name}`);
   const renderer = render(widget, {
     id,
     root,
@@ -114,7 +116,7 @@ export function createControl<V>(
   let lastFinal = shown;
   let pending = initial;
   renderer.update(initial);
-  parentInternals.mount(row);
+  parentInternals.body.append(row);
 
   const show = (value: V): void => {
     shown = snap(value);

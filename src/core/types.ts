@@ -8,6 +8,11 @@ export interface PanelOptions {
   container?: HTMLElement;
   /** Width in px; sets `--vippa-width` on the host. Default 260. */
   width?: number;
+  /**
+   * Width of the label column: px as a number, or any CSS length such as `'50%'`.
+   * Sets `--vippa-label-width` on the host. Default `'38%'`.
+   */
+  labelWidth?: number | string;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
 }
@@ -58,7 +63,8 @@ export type FinishListener = (value: unknown, path: string) => void;
 export interface ContainerInternals {
   readonly root: ShadowRoot;
   readonly signal: AbortSignal;
-  mount(row: HTMLElement): void;
+  /** The element rows and folders are appended to. */
+  readonly body: HTMLElement;
   readonly children: Set<Child>;
   /** Folder title, or `''` for a panel. */
   readonly name: string;
@@ -84,6 +90,9 @@ export interface Entry {
 }
 
 const registry = new WeakMap<Container, ContainerInternals>();
+
+/** What `search` matches a row by: its label and property name. Folder titles come from the tree. */
+export const names: WeakMap<Element, string> = new WeakMap();
 
 /** Value controls, for the state functions. */
 export const entries: WeakMap<Child, Entry> = new WeakMap();

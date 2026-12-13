@@ -39,7 +39,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px) and `open`. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -66,7 +66,7 @@ A callback that throws is reported with `console.error` and doesn't stop the oth
 These free functions work on a panel or a folder, and address each control by its path: the folder titles and the property name, such as `Maze/width`.
 
 ```ts
-import { button, changes, folder, number, onFinishChange, persist, reset } from 'vippa';
+import { actions, folder, number, onFinishChange, persist } from 'vippa';
 
 const maze = folder(p, 'Maze');
 number(maze, settings, 'width', { min: 4, max: 64, step: 1 });
@@ -74,13 +74,10 @@ number(maze, settings, 'height', { min: 4, max: 64, step: 1 });
 
 persist(p, { key: 'my-app-tweaks' });   // restore saved values now, save after every edit
 onFinishChange(maze, () => rebuildMaze());
-
-button(p, {
-  copy: () => navigator.clipboard.writeText(JSON.stringify(changes(p), null, 2)),
-}, 'copy', { label: 'Copy changes' });
-button(p, { all: () => reset(p) }, 'all', { label: 'Reset all' });
+actions(p);                             // Copy changes, Reset all, and a reset per section
 ```
 
+- `actions(panel)` adds a bar at the bottom of the panel with **Copy changes** (the changed values as JSON, on the clipboard) and **Reset all**, and two small buttons in the header of every section that holds values: a copy icon copies that section's changed values (keyed by property name) and a reset icon resets only that section. Each is disabled while nothing it covers has changed, and Copy shows how many values changed. Call `refresh()` on it after changing values from code.
 - `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
 - `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.
@@ -88,9 +85,13 @@ button(p, { all: () => reset(p) }, 'all', { label: 'Reset all' });
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
 
+### Search
+
+`search(panel)` adds a search field under the panel title, for panels with many controls. It filters rows by label, property name and the titles of the folders around them; every word must match, so "physics drag" finds `drag` in the Physics folder. Folders with matches open while you search and go back to how they were when you clear it. Escape clears the field.
+
 ### Frame rate
 
-`fps(parent, { label? })` shows frames per second, the slowest frame of each half second, and a graph of the last 30 seconds. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+`fps(parent, { label?, open? })` adds its own collapsible section (titled "FPS" by default) showing the current frame rate and the average, lowest and highest rate of the last 30 seconds, above a full-width graph of that period. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
 
 ### Colors
 
@@ -102,7 +103,7 @@ Edits are written back in the value's own notation, mapped into sRGB or P3 when 
 
 Key events from panel controls don't reach the page's bubble-phase listeners, except Tab, Escape, and Ctrl or Meta combinations from controls that aren't text fields. For capture-phase listeners, check `isFromPanel(event)`.
 
-Theme the panel with CSS variables on `:root` or on the host element: `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height` and `--vippa-width`.
+The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to follow the system setting. Theme it with CSS variables on `:root` or on the host element: `--vippa-scheme`, `--vippa-bg`, `--vippa-fg`, `--vippa-muted`, `--vippa-accent`, `--vippa-input-bg`, `--vippa-border`, `--vippa-radius`, `--vippa-font`, `--vippa-row-height`, `--vippa-width` and `--vippa-label-width`.
 
 ## Development
 

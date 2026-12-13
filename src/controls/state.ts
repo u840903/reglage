@@ -1,8 +1,13 @@
+import { report } from '../core/control.js';
 import type { Container, ContainerInternals, Entry } from '../core/types.js';
 import { entries, internals, sectionOf } from '../core/types.js';
 
 /** Every value control under `section`, keyed by `Folder/…/key`, relative to `section`. */
-function walk(section: ContainerInternals, prefix = '', out = new Map<string, Entry>()) {
+export function walk(
+  section: ContainerInternals,
+  prefix = '',
+  out: Map<string, Entry> = new Map(),
+): Map<string, Entry> {
   for (const child of section.children) {
     const sub = sectionOf(child);
     if (sub) {
@@ -19,7 +24,7 @@ function walk(section: ContainerInternals, prefix = '', out = new Map<string, En
 }
 
 const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
-const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
+export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */
 function load(e: Entry, value: unknown, user: boolean): void {
@@ -100,11 +105,18 @@ export function persist(container: Container, options: PersistOptions): () => vo
       }
     }
   }
+  // One save per task: `reset` commits every control, which would otherwise save each time.
+  let queued = false;
   return onFinishChange(container, () => {
-    try {
-      storage.setItem(options.key, JSON.stringify(changes(container)));
-    } catch (error) {
-      console.error('[vippa]', error);
-    }
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      try {
+        storage.setItem(options.key, JSON.stringify(changes(container)));
+      } catch (error) {
+        report(error);
+      }
+    });
   });
 }

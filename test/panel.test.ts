@@ -16,7 +16,7 @@ describe('panel', () => {
   test('is fixed top-right by default and static inside a container', () => {
     const fixed = makePanel();
     expect(getComputedStyle(fixed.host).position).toBe('fixed');
-    expect(fixed.host.style.top).toBe('8px');
+    expect(fixed.host.style.top).toBe('16px');
     expect(fixed.host.style.right).toBe('16px');
 
     const box = document.createElement('div');
@@ -67,7 +67,7 @@ describe('panel', () => {
       text(p, { s: 'hi' }, 's');
       const label = q(p.root, '.rg-row label');
       const cs = getComputedStyle(label);
-      expect(cs.fontSize).toBe('12px');
+      expect(cs.fontSize).toBe('11.5px');
       expect(cs.color).not.toBe('rgb(255, 0, 0)');
       expect(cs.fontFamily).not.toBe('serif');
       expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(260);
@@ -87,5 +87,22 @@ describe('panel', () => {
   test('width option sets --vippa-width', () => {
     const p = makePanel({ width: 300 });
     expect(q(p.root, '.rg-panel').getBoundingClientRect().width).toBe(300);
+  });
+
+  test('labelWidth sets the label column, as px or a CSS length', () => {
+    const px = makePanel({ labelWidth: 120 });
+    const pct = makePanel({ labelWidth: '50%' });
+    text(px, { s: '' }, 's');
+    text(pct, { s: '' }, 's');
+    expect(q(px.root, '.rg-row label').getBoundingClientRect().width).toBe(120);
+    expect(px.host.style.getPropertyValue('--vippa-label-width')).toBe('120px');
+    expect(pct.host.style.getPropertyValue('--vippa-label-width')).toBe('50%');
+  });
+
+  test('labels show their full text on hover', () => {
+    const p = makePanel();
+    const long = 'emitter particle lifetime minimum';
+    text(p, { s: '' }, 's', { label: long });
+    expect(q(p.root, '.rg-row label').title).toBe(long);
   });
 });

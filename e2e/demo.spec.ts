@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('demo: slider, key isolation, text and button', async ({ page }) => {
+test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   await page.goto('/');
   const readout = page.locator('#readout');
   const lastKey = page.locator('#lastkey');
@@ -19,6 +19,7 @@ test('demo: slider, key isolation, text and button', async ({ page }) => {
   await expect(lastKey).toHaveText('none');
   await expect(readout).toContainText('"label":"vippawasd"');
 
-  await page.getByRole('button', { name: 'reset' }).click();
+  await page.getByRole('button', { name: 'Reset all' }).click();
   await expect(readout).toContainText('"speed":1,');
+  await expect(readout).toContainText('"label":"vippa"');
 });

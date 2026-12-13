@@ -3,30 +3,57 @@ import { folder, fps } from '../src/index.ts';
 import { frames, makePanel, q } from './helpers.ts';
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const values = (el: Element): string[] =>
+  [...el.querySelectorAll('.rg-stats output')].map((o) => o.textContent ?? '');
 
 describe('fps', () => {
-  test('shows a rate after half a second of animation frames', async () => {
+  test('is its own section, titled FPS by default', () => {
     const p = makePanel();
     const m = fps(p);
-    const out = q(m.element, 'output');
-    expect(out.textContent).toBe('– fps');
+    expect(m.element.tagName).toBe('DETAILS');
+    expect(m.element.open).toBe(true);
+    expect(q(m.element, 'summary').textContent).toBe('FPS');
+    const named = fps(p, { label: 'Render', open: false });
+    expect(q(named.element, 'summary').textContent).toBe('Render');
+    expect(named.element.open).toBe(false);
+  });
+
+  test('shows now, avg, min and max after half a second of animation frames', async () => {
+    const p = makePanel();
+    const m = fps(p);
+    expect([...m.element.querySelectorAll('.rg-stats span')].map((s) => s.textContent)).toEqual([
+      'now',
+      'avg',
+      'min',
+      'max',
+    ]);
+    expect(values(m.element)).toEqual(['–', '–', '–', '–']);
     await wait(700);
     await frames(2);
-    expect(out.textContent).toMatch(/^\d+ fps · \d+\.\d ms max$/);
-    expect(Number.parseInt(out.textContent ?? '', 10)).toBeGreaterThan(0);
+    const [now, avg, min, max] = values(m.element).map(Number);
+    expect(now).toBeGreaterThan(0);
+    expect(min).toBeLessThanOrEqual(avg as number);
+    expect(max).toBeGreaterThanOrEqual(avg as number);
+  });
+
+  test('the chart spans the full row', () => {
+    const p = makePanel();
+    const m = fps(p);
+    const canvas = q(m.element, 'canvas');
+    const stats = q(m.element, '.rg-stats');
+    expect(canvas.getBoundingClientRect().width).toBe(stats.getBoundingClientRect().width);
   });
 
   test('counts only tick() calls once the app calls tick()', async () => {
     const p = makePanel();
-    const m = fps(p, { label: 'Render' });
-    expect(q(m.element, 'span').textContent).toBe('Render');
+    const m = fps(p);
     m.tick();
     await wait(600);
     await frames(2);
-    expect(q(m.element, 'output').textContent).toMatch(/^0 fps/);
+    expect(values(m.element)[0]).toBe('0');
   });
 
-  test('dispose removes the row, and disposing the folder disposes it', () => {
+  test('dispose removes the section, and disposing the parent disposes it', () => {
     const p = makePanel();
     const f = folder(p, 'Stats');
     const m = fps(f);

@@ -10,19 +10,18 @@ import {
   serialize,
   toDisplayCss,
 } from './format.js';
-import { createPicker, type Picker } from './picker.js';
+import { createPicker, make, type Picker } from './picker.js';
 import { BASE_NOTATIONS, ensureBaseModes } from './spaces.js';
 import type { ColorSpace, ColorValue, Format, SpaceDescriptor } from './types.js';
 
 const CSS =
   '/*rg:color*/[data-control=color]{flex-wrap:wrap}' +
-  '.rg-swatch{width:22px;height:18px;border:0;padding:0}' +
+  '.rg-swatch{flex:none;width:22px;height:22px;border:0;border-radius:5px;padding:0}' +
   '.rg-picker{flex:0 0 100%;display:grid;gap:6px}' +
-  '.rg-picker[hidden]{display:none}' +
-  '.rg-area{position:relative}' +
-  'canvas{display:block;width:100%;touch-action:none}' +
+  '.rg-area{position:relative;display:grid}' +
+  'canvas{width:100%;height:96px;touch-action:none}' +
   '.rg-handle{position:absolute;width:8px;height:8px;margin:-5px;border:1px solid #fff;border-radius:50%;pointer-events:none}' +
-  '.rg-picker input{appearance:none;height:10px;background:var(--rg-track)}';
+  '.rg-picker input{appearance:none;height:8px;background:var(--rg-track)}';
 
 const snapshot = (v: unknown): unknown => {
   const o = v as Record<string, unknown>;
@@ -79,16 +78,13 @@ export function color<T extends object, K extends KeysOf<T, ColorValue>>(
     (widget, ctx) => {
       const { root, signal } = ctx;
       adopt(root, 'color', CSS);
-      const swatch = document.createElement('button');
-      swatch.type = 'button';
-      swatch.className = 'rg-swatch';
-      swatch.setAttribute('aria-label', 'pick color');
-      const field = document.createElement('input');
-      field.type = 'text';
-      field.id = ctx.id;
-      const section = document.createElement('div');
-      section.className = 'rg-picker';
-      section.hidden = true;
+      const swatch = make('button', {
+        type: 'button',
+        className: 'rg-swatch',
+        ariaLabel: 'pick color',
+      });
+      const field = make('input', { type: 'text', id: ctx.id });
+      const section = make('div', { className: 'rg-picker', hidden: true });
       widget.append(swatch, field);
       widget.after(section);
 

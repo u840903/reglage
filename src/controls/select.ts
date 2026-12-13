@@ -2,7 +2,8 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control } from '../core/types.js';
 
-const CSS = `/*rg:select*/select{cursor:pointer}`;
+// The chevron is two 5px tiles, each holding one diagonal stroke: "\" then "/".
+const CSS = `/*rg:select*/select{appearance:none;cursor:pointer;padding-right:22px;background-image:linear-gradient(45deg,#0000 calc(50% - .75px),var(--fg) 0 calc(50% + .75px),#0000 0),linear-gradient(-45deg,#0000 calc(50% - .75px),var(--fg) 0 calc(50% + .75px),#0000 0);background-size:5px 5px;background-repeat:no-repeat;background-position:right 13px center,right 8px center}`;
 
 /** A drop-down whose options come from an array (label `String(v)`) or a label-to-value record. */
 export function select<T extends object, K extends keyof T>(

@@ -1,8 +1,10 @@
+export { type Actions, actions } from './controls/actions.js';
 export { button } from './controls/button.js';
 export { checkbox } from './controls/checkbox.js';
 export { folder } from './controls/folder.js';
 export { type FpsMonitor, fps } from './controls/fps.js';
 export { number } from './controls/number.js';
+export { type Search, search } from './controls/search.js';
 export { select } from './controls/select.js';
 export { changes, onFinishChange, type PersistOptions, persist, reset } from './controls/state.js';
 export { text } from './controls/text.js';

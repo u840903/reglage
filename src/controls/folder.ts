@@ -3,8 +3,11 @@ import { adopt } from '../core/styles.js';
 import type { Child, Container, FinishListener, Folder } from '../core/types.js';
 import { internals, setInternals } from '../core/types.js';
 
-const CSS = `/*rg:folder*/.rg-folder{margin:0 0 0 6px;border-left:1px solid var(--vippa-border,#3a3a3a)}
-.rg-folder>summary{font-weight:500}`;
+const CSS = `/*rg:folder*/.rg-folder{border:solid var(--l);border-width:1px 0}
+.rg-folder+.rg-folder{border-top:0}
+.rg-folder:last-child{border-bottom:0}
+.rg-row+.rg-folder{margin-top:6px}
+.rg-folder .rg-folder>summary{color:var(--mu)}`;
 
 /** Creates a collapsible group inside `parent`. */
 export function folder(parent: Container, title: string, options: { open?: boolean } = {}): Folder {
@@ -37,7 +40,7 @@ export function folder(parent: Container, title: string, options: { open?: boole
   setInternals(handle, {
     root,
     signal: controller.signal,
-    mount: (row) => body.append(row),
+    body,
     children,
     name: title,
     finish,
@@ -47,6 +50,6 @@ export function folder(parent: Container, title: string, options: { open?: boole
     },
   });
   parentInternals.children.add(handle);
-  parentInternals.mount(details);
+  parentInternals.body.append(details);
   return handle;
 }

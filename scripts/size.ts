@@ -5,7 +5,17 @@ import { gzipSync } from 'node:zlib';
 import { build, type Rolldown } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARKERS = ['number', 'text', 'checkbox', 'button', 'select', 'folder', 'color', 'fps'];
+const MARKERS = [
+  'number',
+  'text',
+  'checkbox',
+  'button',
+  'select',
+  'folder',
+  'color',
+  'fps',
+  'search',
+];
 
 interface Measure {
   raw: number;
@@ -44,7 +54,16 @@ async function measure(name: string): Promise<Measure> {
   return { raw, gzip, code };
 }
 
-const names = ['empty', 'panel-only', 'panel-number', 'basic', 'color-all', 'extras'];
+const names = [
+  'empty',
+  'panel-only',
+  'panel-number',
+  'basic',
+  'color-all',
+  'extras',
+  'actions',
+  'search',
+];
 const results = new Map<string, Measure>();
 for (const name of names) results.set(name, await measure(name));
 
@@ -74,6 +93,12 @@ for (const word of ['oklab', 'lrgb']) {
 
 const extrasCost = get('extras').gzip - get('panel-number').gzip;
 console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 2048)`);
+console.log(
+  `actions cost over panel-number: ${get('actions').gzip - get('panel-number').gzip} B gzip (no budget)`,
+);
+console.log(
+  `search cost over panel-number: ${get('search').gzip - get('panel-number').gzip} B gzip (no budget)`,
+);
 if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
 if (get('basic').gzip > 6144) failures.push(`basic is ${get('basic').gzip} B gzip, budget 6144`);
 const colorCost = get('color-all').gzip - get('panel-only').gzip;
