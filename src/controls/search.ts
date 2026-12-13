@@ -2,7 +2,7 @@ import { adopt } from '../core/styles.js';
 import type { Child, ContainerInternals, Panel } from '../core/types.js';
 import { internals, names, sectionOf } from '../core/types.js';
 
-const CSS = `/*rg:search*/.rg-search{position:relative;display:flex;padding:0 12px 8px}
+const CSS = `/*rg:search*/.rg-search{position:relative;display:flex;padding:0 12px 10px;margin-bottom:4px;border-bottom:1px solid var(--l)}
 .rg-search input{padding-left:24px}
 .rg-search::before,.rg-search::after{content:"";position:absolute;border:solid var(--mu);pointer-events:none}
 .rg-search::before{left:20px;top:6px;width:6px;height:6px;border-width:1.5px;border-radius:50%}
