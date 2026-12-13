@@ -17,7 +17,10 @@ import {
 } from '../../src/index.ts';
 import { FADE_FS, FULLSCREEN, PARTICLE_FS, PARTICLE_VS, UPDATE } from './shaders.ts';
 
-type Mode = 'flow' | 'orbit' | 'vortex';
+/** Field shapes, by the number the update shader expects. */
+const MODES = { flow: 0, orbit: 1, vortex: 2 };
+type Mode = keyof typeof MODES;
+const MODE_NAMES = Object.keys(MODES) as Mode[];
 type Blend = 'glow' | 'screen' | 'paint' | 'subtract';
 
 const PALETTES = {
@@ -26,6 +29,7 @@ const PALETTES = {
   Lagoon: ['#00f5d4', '#00bbf9', '#9b5de5', '#00f5d4'],
   Neon: ['#f0f', '#0ff', '#ff0', '#f0f'],
 } as const;
+const PALETTE_NAMES = Object.keys(PALETTES) as (keyof typeof PALETTES)[];
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -72,8 +76,8 @@ const state = {
     state.scale = round(0.5 + Math.random() * 5);
     state.curl = round(0.3 + Math.random() * 7);
     state.speed = round(0.5 + Math.random() * 3);
-    state.mode = pick(['flow', 'orbit', 'vortex'] as const);
-    state.palette = pick(Object.keys(PALETTES) as (keyof typeof PALETTES)[]);
+    state.mode = pick(MODE_NAMES);
+    state.palette = pick(PALETTE_NAMES);
     p.refresh();
     syncCustom();
   },
@@ -86,7 +90,7 @@ search(p);
 number(p, state, 'particles', { min: 1, max: MAX / 1000, step: 1, label: 'particles (k)' });
 number(p, state, 'speed', { min: 0, max: 5, step: 0.01 });
 number(p, state, 'seed').onFinishChange(() => spawn()); // no range: drag sideways or type
-select(p, state, 'mode', { options: ['flow', 'orbit', 'vortex'] });
+select(p, state, 'mode', { options: MODE_NAMES });
 checkbox(p, state, 'paused').listen(); // Space toggles it too
 
 const field = folder(p, 'Field');
@@ -96,7 +100,7 @@ number(field, state, 'drift', { min: 0, max: 1, step: 0.01 });
 
 const look = folder(p, 'Color');
 const palette = select(look, state, 'palette', {
-  options: [...(Object.keys(PALETTES) as (keyof typeof PALETTES)[]), 'Custom'],
+  options: [...PALETTE_NAMES, 'Custom'],
 });
 // The three stops are used only by the Custom palette, so they're disabled otherwise.
 const custom = [
@@ -209,7 +213,10 @@ function stateTexture(data: Float32Array | null): { tex: WebGLTexture; fb: WebGL
 }
 const seedData = new Float32Array(SIDE * SIDE * 4);
 for (let i = 0; i < SIDE * SIDE; i++) {
-  seedData.set([Math.random(), Math.random(), Math.random() * 4, 1], i * 4);
+  seedData[i * 4] = Math.random();
+  seedData[i * 4 + 1] = Math.random();
+  seedData[i * 4 + 2] = Math.random() * 4;
+  seedData[i * 4 + 3] = 1;
 }
 let read = stateTexture(seedData);
 let write = stateTexture(null);
@@ -244,7 +251,7 @@ strip.width = STRIP;
 strip.height = 1;
 const sg = strip.getContext('2d') as CanvasRenderingContext2D;
 const paletteTex = gl.createTexture();
-let paletteKey = '';
+let lastPalette: unknown[] = [];
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 const toSrgb = (c: number): number =>
@@ -252,13 +259,19 @@ const toSrgb = (c: number): number =>
 
 /** Paints the palette into a strip and uploads it as a texture, when it has changed. */
 function updatePalette(): void {
+  const { palette, from, via, to } = state;
+  if (
+    palette === lastPalette[0] &&
+    from === lastPalette[1] &&
+    via === lastPalette[2] &&
+    to === lastPalette[3]
+  )
+    return;
+  lastPalette = [palette, from, via, to];
   const list =
     state.palette === 'Custom'
       ? [state.from, hex(state.via), state.to, state.from]
       : [...PALETTES[state.palette]];
-  const key = list.join();
-  if (key === paletteKey) return;
-  paletteKey = key;
   const grad = sg.createLinearGradient(0, 0, STRIP, 0);
   list.forEach((c, i) => {
     grad.addColorStop(i / (list.length - 1), c);
@@ -278,7 +291,8 @@ const [captionTitle, captionCredit] = caption.children as unknown as [HTMLElemen
 function showCaption(): void {
   if (captionTitle.textContent !== state.title) captionTitle.textContent = state.title;
   if (captionCredit.textContent !== state.credit) captionCredit.textContent = state.credit;
-  caption.hidden = !state.showCaption || !(state.title + state.credit).trim();
+  const hide = !state.showCaption || !(state.title + state.credit).trim();
+  if (caption.hidden !== hide) caption.hidden = hide;
 }
 
 // --- Frame ---------------------------------------------------------------
@@ -303,7 +317,6 @@ const BLENDS: Record<Blend, [number, number, number]> = {
   paint: [gl.FUNC_ADD, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
   subtract: [gl.FUNC_REVERSE_SUBTRACT, gl.ONE, gl.ONE],
 };
-const MODES: Record<Mode, number> = { flow: 0, orbit: 1, vortex: 2 };
 
 let last = performance.now();
 let time = 0;

@@ -269,3 +269,10 @@ entries first.
 *   **Chosen:** the color entry point may add up to 12,800 bytes gzip over `panel` (was 12,288, D9). The core budget stays 6,144.
 *   **Source:** owner
 *   **Why:** The color code was unchanged, but every change to the shared core styles moved its measured cost by a few bytes, because both sides of the comparison compress the core differently. At exactly 12,288 bytes almost any styling change failed the check.
+
+## D39: Copy and Reset in the panel header instead of a bottom bar
+*   **Phase / gate:** `demo` branch, owner request ("move copy changes and reset all up next to the heading Config, as copy and reset buttons")
+*   **Options:** keep D37's sticky bottom bar; the same copy and reset icons in the panel header as in each section
+*   **Chosen:** `actions(panel)` adds the copy and reset icons to the panel header too (copy keyed by full path, reset puts every value back). The bottom bar and `Actions.element` are gone. Supersedes the bar in D37.
+*   **Source:** owner
+*   **Why:** One pattern for the panel and its sections, and no second row of chrome at the bottom.

@@ -1,6 +1,6 @@
 import { report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
-import type { Child, Container, ContainerInternals, Panel } from '../core/types.js';
+import type { Child, Container, Panel } from '../core/types.js';
 import { internals, sectionOf } from '../core/types.js';
 import { changed, changes, onFinishChange, reset, walk } from './state.js';
 
@@ -31,17 +31,12 @@ interface SectionButtons {
   done: boolean;
 }
 
-/** `section` and every folder under it, with its path prefix (`A/B/`) relative to `section`. */
-function sections(
-  owner: Container,
-  section: ContainerInternals,
-  prefix = '',
-  out: [Container, ContainerInternals, string][] = [],
-) {
-  out.push([owner, section, prefix]);
-  for (const child of section.children) {
+/** `owner` and every folder under it, with its path prefix (`A/B/`) relative to `owner`. */
+function sections(owner: Container, prefix = '', out: [Container, string][] = []) {
+  out.push([owner, prefix]);
+  for (const child of internals(owner).children) {
     const sub = sectionOf(child);
-    if (sub) sections(child as Container, sub, `${prefix}${sub.name}/`, out);
+    if (sub) sections(child as Container, `${prefix}${sub.name}/`, out);
   }
   return out;
 }
@@ -58,6 +53,8 @@ export function actions(panel: Panel): Actions {
   adopt(root, 'actions', CSS);
   const added = new Map<Container, SectionButtons>();
   let disposed = false;
+  // Set while a reset commits its values, so their finish events don't each refresh.
+  let resetting = false;
 
   /** Copies `data` as JSON, then calls `show(true)` and, 1.2 s later, `show(false)`. */
   const toClipboard = async (data: unknown, show: (done: boolean) => void): Promise<number> => {
@@ -75,13 +72,15 @@ export function actions(panel: Panel): Actions {
   };
 
   const update = (): void => {
-    // One walk of the panel; each section counts the changed paths under its prefix.
+    // One walk of the panel; each section looks for a changed path under its prefix.
     const changedPaths = [...walk(section)].filter(([, e]) => changed(e)).map(([path]) => path);
-    for (const [owner, sec, prefix] of sections(panel, section)) {
+    for (const [owner, prefix] of sections(panel)) {
       let buttons = added.get(owner);
       if (!buttons) {
+        const sec = internals(owner);
         if (walk(sec).size === 0) continue;
-        const summary = sec.body.parentElement?.querySelector(':scope>summary') as HTMLElement;
+        const all = owner === panel;
+        const summary = sec.body.parentElement!.querySelector(':scope>summary') as HTMLElement;
         const button = (icon: string, title: string, run: () => void): HTMLButtonElement => {
           const el = document.createElement('button');
           el.type = 'button';
@@ -103,20 +102,21 @@ export function actions(panel: Panel): Actions {
         };
         let timer = 0;
         const b: SectionButtons = {
-          copy: button(
-            COPY,
-            owner === panel ? 'Copy all changes' : `Copy changes in ${sec.name}`,
-            async () => {
-              clearTimeout(timer);
-              timer = await toClipboard(changes(owner), (done) => {
-                b.done = done;
-                b.copy.innerHTML = done ? DONE : COPY;
-                b.copy.classList.toggle('rg-done', done);
-              });
-            },
-          ),
-          reset: button(RESET, owner === panel ? 'Reset all' : `Reset ${sec.name}`, () => {
-            reset(owner);
+          copy: button(COPY, all ? 'Copy all changes' : `Copy changes in ${sec.name}`, async () => {
+            clearTimeout(timer);
+            timer = await toClipboard(changes(owner), (done) => {
+              b.done = done;
+              b.copy.innerHTML = done ? DONE : COPY;
+              b.copy.classList.toggle('rg-done', done);
+            });
+          }),
+          reset: button(RESET, all ? 'Reset all' : `Reset ${sec.name}`, () => {
+            resetting = true;
+            try {
+              reset(owner);
+            } finally {
+              resetting = false;
+            }
             refresh();
           }),
           done: false,
@@ -130,7 +130,7 @@ export function actions(panel: Panel): Actions {
     }
   };
   const refresh = (): void => {
-    if (disposed) return;
+    if (disposed || resetting) return;
     try {
       update();
     } catch (error) {
