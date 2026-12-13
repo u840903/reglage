@@ -81,7 +81,7 @@ const state = {
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 
 // --- Panel ---------------------------------------------------------------
-const p = panel({ title: 'vippa' });
+const p = panel({ title: 'Config' });
 search(p);
 number(p, state, 'particles', { min: 1, max: MAX / 1000, step: 1, label: 'particles (k)' });
 number(p, state, 'speed', { min: 0, max: 5, step: 0.01 });
