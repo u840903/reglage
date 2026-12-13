@@ -1,3 +1,4 @@
+import { report } from './control.js';
 import { installKeyIsolation } from './isolation.js';
 import { adopt, BASE_CSS } from './styles.js';
 import type { Child, FinishListener, Panel, PanelOptions } from './types.js';
@@ -13,7 +14,6 @@ export function createSection(
   details.className = className;
   details.open = open;
   const summary = document.createElement('summary');
-  summary.className = 'rg-title';
   const name = document.createElement('span');
   name.textContent = title;
   summary.append(name);
@@ -29,7 +29,7 @@ export function emit(listeners: Set<FinishListener>, value: unknown, path: strin
     try {
       cb(value, path);
     } catch (error) {
-      console.error('[vippa]', error);
+      report(error);
     }
   }
 }
@@ -64,9 +64,15 @@ function installSearch(
   body.after(empty);
   const opened = new Map<HTMLDetailsElement, boolean>();
 
-  const filter = (): void => {
+  /** `typed`: the search text changed, so folders with matches are opened (or restored). */
+  const filter = (typed = false): void => {
     const rows = body.querySelectorAll<HTMLElement>('.rg-row');
     bar.hidden = mode === false || (mode === undefined && rows.length < 8);
+    // A hidden field can't be cleared, so it must not keep filtering.
+    if (bar.hidden && field.value) {
+      field.value = '';
+      typed = true;
+    }
     field.placeholder = `Search ${rows.length} controls`;
     const terms = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let shown = 0;
@@ -76,32 +82,32 @@ function installSearch(
       if (!row.hidden) shown++;
     }
     for (const folder of body.querySelectorAll<HTMLDetailsElement>('.rg-folder')) {
+      folder.hidden = terms.length > 0 && !folder.querySelector('.rg-row:not([hidden])');
+      if (!typed) continue;
       if (terms.length > 0) {
         if (!opened.has(folder)) opened.set(folder, folder.open);
         folder.open = true;
-        folder.hidden = !folder.querySelector('.rg-row:not([hidden])');
-      } else {
-        folder.hidden = false;
-        if (opened.has(folder)) folder.open = opened.get(folder) as boolean;
+      } else if (opened.has(folder)) {
+        folder.open = opened.get(folder) as boolean;
       }
     }
-    if (terms.length === 0) opened.clear();
+    if (typed && terms.length === 0) opened.clear();
     empty.hidden = shown > 0 || terms.length === 0;
   };
 
-  field.addEventListener('input', filter, { signal });
+  field.addEventListener('input', () => filter(true), { signal });
   field.addEventListener(
     'keydown',
     (e) => {
       if (e.key === 'Escape' && field.value) {
         field.value = '';
-        filter();
+        filter(true);
       }
     },
     { signal },
   );
   filter();
-  const observer = new MutationObserver(filter);
+  const observer = new MutationObserver(() => filter());
   observer.observe(body, { childList: true, subtree: true });
   signal.addEventListener('abort', () => observer.disconnect());
 }

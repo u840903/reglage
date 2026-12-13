@@ -83,9 +83,11 @@ export function number<T extends object, K extends KeysOf<T, number>>(
       const show = (v: number): void => {
         current = v;
         box.value = fmt(v);
-        if (range && min !== undefined && max !== undefined) {
-          range.value = String(clamp(v));
-          range.style.setProperty('--p', `${((clamp(v) - min) / (max - min || 1)) * 100}%`);
+        if (range) {
+          const c = clamp(v);
+          const lo = min as number;
+          range.value = String(c);
+          range.style.setProperty('--p', `${((c - lo) / ((max as number) - lo || 1)) * 100}%`);
         }
       };
       const commit = (v: number, final: boolean): void => {

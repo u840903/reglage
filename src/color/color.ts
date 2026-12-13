@@ -18,7 +18,6 @@ const CSS =
   '/*rg:color*/[data-control=color]{flex-wrap:wrap}' +
   '.rg-swatch{flex:none;width:22px;height:22px;border:0;border-radius:5px;padding:0}' +
   '.rg-picker{flex:0 0 100%;display:grid;gap:6px}' +
-  '.rg-picker[hidden]{display:none}' +
   '.rg-area{position:relative}' +
   'canvas{display:block;width:100%;height:96px;touch-action:none}' +
   '.rg-handle{position:absolute;width:8px;height:8px;margin:-5px;border:1px solid #fff;border-radius:50%;pointer-events:none}' +

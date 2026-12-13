@@ -1,3 +1,4 @@
+import { report } from '../core/control.js';
 import type { Container, ContainerInternals, Entry } from '../core/types.js';
 import { entries, internals, sectionOf } from '../core/types.js';
 
@@ -104,11 +105,18 @@ export function persist(container: Container, options: PersistOptions): () => vo
       }
     }
   }
+  // One save per task: `reset` commits every control, which would otherwise save each time.
+  let queued = false;
   return onFinishChange(container, () => {
-    try {
-      storage.setItem(options.key, JSON.stringify(changes(container)));
-    } catch (error) {
-      console.error('[vippa]', error);
-    }
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      try {
+        storage.setItem(options.key, JSON.stringify(changes(container)));
+      } catch (error) {
+        report(error);
+      }
+    });
   });
 }

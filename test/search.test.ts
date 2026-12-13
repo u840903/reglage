@@ -96,4 +96,35 @@ describe('search', () => {
     await flush();
     expect(late.element.hidden).toBe(true);
   });
+
+  test('a folder collapsed during a search stays collapsed when the panel changes', async () => {
+    const p = makePanel({ search: true });
+    const f = folder(p, 'Physics');
+    const obj = { drag: 1, more: 2 };
+    number(f, obj, 'drag');
+    await flush();
+    q<HTMLInputElement>(p.root, '.rg-search input').focus();
+    await userEvent.keyboard('drag');
+    expect(f.element.open).toBe(true);
+    f.open(false);
+    number(p, obj, 'more');
+    await flush();
+    expect(f.element.open).toBe(false);
+  });
+
+  test('when the field hides, its filter is cleared', async () => {
+    const p = makePanel();
+    const obj = many(p, 8);
+    void obj;
+    await flush();
+    const field = q<HTMLInputElement>(p.root, '.rg-search input');
+    field.focus();
+    await userEvent.keyboard('zzz');
+    expect(q(p.root, '.rg-empty').hidden).toBe(false);
+    p.root.querySelector('[data-control=number]')?.remove();
+    await flush();
+    expect(q(p.root, '.rg-search').hidden).toBe(true);
+    expect(field.value).toBe('');
+    expect(p.root.querySelectorAll('.rg-row:not([hidden])').length).toBe(7);
+  });
 });

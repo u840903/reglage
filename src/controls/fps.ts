@@ -33,7 +33,7 @@ export function fps(
   parent: Container,
   options: { label?: string; open?: boolean } = {},
 ): FpsMonitor {
-  const section = folder(parent, options.label ?? 'FPS', { open: options.open ?? true });
+  const section = folder(parent, options.label ?? 'FPS', { open: options.open });
   const inner = internals(section);
   adopt(inner.root, 'fps', CSS);
   const row = document.createElement('div');
@@ -48,10 +48,12 @@ export function fps(
     const label = document.createElement('span');
     label.textContent = name;
     const out = document.createElement('output');
-    out.textContent = '–';
+    // Updating one text node is a characterData change, so it doesn't wake childList observers.
+    const value = document.createTextNode('–');
+    out.append(value);
     cell.append(label, out);
     stats.append(cell);
-    return out;
+    return value;
   });
   const canvas = document.createElement('canvas');
   widget.append(stats, canvas);
@@ -64,8 +66,9 @@ export function fps(
   let rafId = 0;
   let disposed = false;
 
+  let ctx: CanvasRenderingContext2D | null = null;
   const draw = (): void => {
-    const ctx = canvas.getContext('2d');
+    ctx ??= canvas.getContext('2d');
     if (!ctx) return;
     const scale = devicePixelRatio || 1;
     const width = Math.max(1, Math.round(canvas.clientWidth * scale));
@@ -101,10 +104,15 @@ export function fps(
       const rate = (frames * 1000) / elapsed;
       history.push(rate);
       if (history.length > SAMPLES) history.shift();
-      const avg = history.reduce((a, b) => a + b, 0) / history.length;
-      const values = [rate, avg, Math.min(...history), Math.max(...history)];
-      for (const [i, out] of outs.entries()) out.textContent = String(Math.round(values[i] ?? 0));
-      draw();
+      if (section.element.open) {
+        const avg = history.reduce((a, b) => a + b, 0) / history.length;
+        const values = [rate, avg, Math.min(...history), Math.max(...history)];
+        for (const [i, v] of values.entries()) {
+          const out = outs[i];
+          if (out) out.data = String(Math.round(v));
+        }
+        draw();
+      }
     }
     frames = 0;
     start = now;

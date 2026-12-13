@@ -119,4 +119,29 @@ describe('actions', () => {
     expect(write).toHaveBeenCalledWith('{\n  "drag": true\n}');
     expect(physics.element.open).toBe(true);
   });
+
+  test('duplicate paths are reported instead of throwing', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = makePanel();
+    checkbox(folder(p, 'Light'), { x: false }, 'x');
+    checkbox(folder(p, 'Light'), { x: false }, 'x');
+    expect(() => actions(p)).not.toThrow();
+    expect(errors).toHaveBeenCalledWith('[vippa]', expect.any(Error));
+  });
+
+  test('a section copy check clears even when another copy follows', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const p = makePanel();
+    const f = folder(p, 'Physics');
+    const c = checkbox(f, { drag: false }, 'drag');
+    const bar = actions(p);
+    q<HTMLInputElement>(c.element, 'input').click();
+    const sectionCopy = f.element.querySelector<HTMLButtonElement>('.rg-undo[title^=Copy]');
+    sectionCopy?.click();
+    await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(true));
+    buttons(bar.element)[0]?.click();
+    await vi.waitFor(() => expect(sectionCopy?.classList.contains('rg-done')).toBe(false), {
+      timeout: 2000,
+    });
+  });
 });

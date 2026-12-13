@@ -2,9 +2,9 @@ import { createControl, report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
-.rg-btn:hover{filter:brightness(1.25)}
-.rg-btn:disabled{opacity:.5;cursor:default}`;
+export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
+.rg-btn:hover:not(:disabled){filter:brightness(1.25)}
+.rg-btn:disabled{opacity:.4;cursor:default}`;
 
 /** A button that calls `obj[key]` with `obj` as `this`. */
 export function button<T extends object, K extends KeysOf<T, () => unknown>>(
@@ -15,7 +15,7 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
 ): ButtonControl {
   let setDisabled: (flag: boolean) => void = () => {};
   const control = createControl<unknown>(parent, obj, key, 'button', null, (widget, ctx) => {
-    adopt(ctx.root, 'button', CSS);
+    adopt(ctx.root, 'button', BUTTON_CSS);
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'rg-btn';
