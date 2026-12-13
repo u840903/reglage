@@ -3,11 +3,11 @@ import { adopt } from '../core/styles.js';
 import type { Child, Container, FinishListener, Folder } from '../core/types.js';
 import { internals, setInternals } from '../core/types.js';
 
-const CSS = `/*rg:folder*/.rg-folder{margin:2px 4px;border-radius:8px}
-.rg-folder>summary{height:28px;color:var(--fg);border-radius:6px}
-.rg-folder>summary:hover{background:var(--h)}
-.rg-folder>.rg-children{padding:0 0 2px 10px}
-.rg-children>.rg-folder+.rg-row,.rg-children>.rg-row+.rg-folder{margin-top:4px}`;
+const CSS = `/*rg:folder*/.rg-folder{margin:0 -16px;border:solid var(--l);border-width:1px 0}
+.rg-folder+.rg-folder{margin-top:-13px}
+.rg-folder:last-child{margin-bottom:-16px}
+.rg-folder>.rg-children{padding-top:2px}
+.rg-folder .rg-folder>summary{font-size:14px;color:var(--mu)}`;
 
 /** Creates a collapsible group inside `parent`. */
 export function folder(parent: Container, title: string, options: { open?: boolean } = {}): Folder {

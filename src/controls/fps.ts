@@ -2,10 +2,10 @@ import { adopt } from '../core/styles.js';
 import type { Container } from '../core/types.js';
 import { internals } from '../core/types.js';
 
-const CSS = `/*rg:fps*/[data-control=fps]{align-items:flex-start;padding-top:6px;padding-bottom:6px}
-.rg-fps{flex-direction:column;align-items:stretch;gap:4px}
-.rg-fps output{font-variant-numeric:tabular-nums;text-align:right}
-.rg-fps canvas{display:block;width:100%;height:28px;border-radius:4px;background:var(--f);color:var(--a)}`;
+const CSS = `/*rg:fps*/.rg-fps{flex-direction:column;align-items:stretch;gap:6px}
+.rg-fps output{position:absolute;top:0;right:0;font-variant-numeric:tabular-nums}
+[data-control=fps]{position:relative}
+.rg-fps canvas{display:block;width:100%;height:36px;background:var(--f);color:var(--a)}`;
 
 const WINDOW_MS = 500;
 const SAMPLES = 60;

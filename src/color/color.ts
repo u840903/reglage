@@ -16,7 +16,7 @@ import type { ColorSpace, ColorValue, Format, SpaceDescriptor } from './types.js
 
 const CSS =
   '/*rg:color*/[data-control=color]{flex-wrap:wrap}' +
-  '.rg-swatch{flex:none;width:24px;height:24px;border:1px solid var(--l);border-radius:6px;padding:0}' +
+  '.rg-swatch{flex:none;width:32px;height:32px;border:0;border-radius:8px;padding:0}' +
   '.rg-picker{flex:0 0 100%;display:grid;gap:6px}' +
   '.rg-picker[hidden]{display:none}' +
   '.rg-area{position:relative}' +

@@ -4,8 +4,9 @@ import type { Container, Control, KeysOf } from '../core/types.js';
 
 const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-variant-numeric:tabular-nums}
 .rg-num:focus{cursor:text}
-.rg-widget>.rg-num.rg-short{flex:0 0 52px;text-align:right}
-.rg-range{flex:1;appearance:none;height:16px;background:0 0;cursor:pointer}
+[data-control=number]:not(:has(.rg-range)){grid-column:span 1}
+.rg-widget>.rg-num.rg-short{flex:0 0 64px}
+.rg-range{flex:1;appearance:none;height:18px;background:0 0;cursor:pointer}
 .rg-range::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--a) 0 0) 0/var(--p,0%) 100% no-repeat,var(--f)}
 .rg-range::-moz-range-track{height:4px;border-radius:2px;background:var(--f)}
 .rg-range::-moz-range-progress{height:4px;border-radius:2px;background:var(--a)}`;

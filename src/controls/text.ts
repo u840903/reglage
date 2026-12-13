@@ -2,7 +2,7 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:text*/textarea{resize:vertical;min-height:4em;height:auto;padding:5px 7px}`;
+const CSS = `/*rg:text*/textarea{resize:vertical;min-height:5em;height:auto;padding:8px 10px}`;
 
 /** A text field, or a textarea when `multiline` is set. */
 export function text<T extends object, K extends KeysOf<T, string>>(

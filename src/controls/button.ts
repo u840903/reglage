@@ -2,9 +2,8 @@ import { createControl, report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
 
-const CSS = `/*rg:button*/.rg-btn{flex:1;height:26px;padding:0 10px;background:var(--f);border:1px solid var(--l);border-radius:6px;cursor:pointer;font-weight:500;transition:background .15s,scale .1s}
-.rg-btn:hover{background:var(--h)}
-.rg-btn:active{scale:.98}
+const CSS = `/*rg:button*/.rg-btn{flex:1;height:32px;padding:0 12px;background:var(--f);border:0;border-radius:8px;cursor:pointer;font-weight:500;transition:filter .15s}
+.rg-btn:hover{filter:brightness(1.25)}
 .rg-btn:disabled{opacity:.5;cursor:default}`;
 
 /** A button that calls `obj[key]` with `obj` as `this`. */

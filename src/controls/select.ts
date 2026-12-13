@@ -2,7 +2,9 @@ import { createControl } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Container, Control } from '../core/types.js';
 
-const CSS = `/*rg:select*/select{appearance:none;cursor:pointer;padding-right:22px;background:linear-gradient(45deg,#0000 50%,var(--mu) 0) calc(100% - 13px) 55%/4px 4px no-repeat,linear-gradient(-45deg,#0000 50%,var(--mu) 0) calc(100% - 9px) 55%/4px 4px no-repeat,var(--f)}`;
+const CSS = `/*rg:select*/select{appearance:none;cursor:pointer;padding-right:30px}
+[data-control=select] .rg-widget{position:relative}
+[data-control=select] .rg-widget::after{content:"";position:absolute;right:14px;top:11px;width:5px;height:5px;border:solid var(--fg);border-width:0 1.5px 1.5px 0;rotate:45deg;pointer-events:none}`;
 
 /** A drop-down whose options come from an array (label `String(v)`) or a label-to-value record. */
 export function select<T extends object, K extends keyof T>(
