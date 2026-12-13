@@ -124,7 +124,7 @@ checkbox(words, state, 'showCaption', { label: 'show' });
 text(words, state, 'title');
 text(words, state, 'credit', { multiline: true });
 
-const go = folder(p, 'Do');
+const go = folder(p, 'Actions');
 button(go, state, 'burst', { label: 'Burst from the center' });
 button(go, state, 'reseed', { label: 'New seed' });
 button(go, state, 'randomize', { label: 'Randomize' });
