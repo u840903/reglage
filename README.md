@@ -82,20 +82,20 @@ onFinishChange(maze, () => rebuildMaze());
 actions(p);                             // copy and reset buttons in each header
 ```
 
-- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: **Copy** puts all of that section's values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and **Reset** puts them back where they started, or to the chosen preset. Reset is disabled while nothing it covers has moved, and the panel's buttons are hidden while the panel is closed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
-- `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
+- `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: **Copy** puts all of that section's values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and **Reset** puts them back where they started, or to the chosen scene. Reset is disabled while nothing it covers has moved, and the panel's buttons are hidden while the panel is closed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
+- `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit, except while a [sequence](#sequences) is engaged. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the values that differ from the ones the controls were created with, by path, for example `{ "Maze/width": 24 }`. `values(container)` returns every value by path.
-- `reset(container)` puts every control back to the value it was created with, or to the value the chosen preset gave it, firing `onChange` and `onFinishChange` as a user edit would.
+- `reset(container)` puts every control back to the value it was created with, or to the value the chosen scene gave it, firing `onChange` and `onFinishChange` as a user edit would.
 - `onFinishChange(container, cb)` calls `cb(value, path)` once per committed edit to any control inside, with the path relative to that container. It returns an unsubscribe function.
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
 
-### Presets
+### Scenes
 
-`presets(panel, list, { label?, open?, icon? })` adds a section at the top of the panel with one clickable row per preset, showing its name and a short description. Each preset gives values by path, as `changes()` does:
+`scenes(panel, list, { label?, open?, icon? })` adds a section at the top of the panel with one clickable row per scene, showing its name and a short description. Each scene gives values by path, as `changes()` does:
 
 ```ts
-presets(p, {
+scenes(p, {
   'Colour, high definition': {
     description: 'Saturated and detailed. Heavy on the GPU.',
     values: { 'Colour/saturation': 1, 'Light/bloom': 0.6, 'Engine/detail': 2 },
@@ -107,7 +107,53 @@ presets(p, {
 });
 ```
 
-Clicking one sets the controls it names to its values, and puts the controls that only other presets name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no preset names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The preset the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous preset and apply it. Call it after `persist`, so it starts from the restored values. Picking a preset also makes it what `reset` and the Reset buttons return to. Pass `key` (and optionally `storage`) to remember the chosen preset across reloads, next to `persist`, which remembers the values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws.
+Clicking one sets the controls it names to its values, and puts the controls that only other scenes name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no scene names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The scene the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous scene and apply it. Call it after `persist`, so it starts from the restored values. Picking a scene also makes it what `reset` and the Reset buttons return to. Pass `key` (and optionally `storage`) to remember the chosen scene across reloads, next to `persist`, which remembers the values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A scene that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws. Clicking a scene while a [sequence](#sequences) is engaged stops the sequence first.
+
+`presets()` is the old name of `scenes()`, and is deprecated: it still works for one more release, with the section titled "Presets" by default, as are the types `Preset`, `Presets`, `PresetsOptions` and `PresetsControl` (now `Scene`, `Scenes`, `ScenesOptions` and `ScenesControl`).
+
+### Sequences
+
+`vippa/sequence` moves settings between looks over time, for animated clips. A sequence has two tracks. The value track holds keyframes at times in seconds, each with a scene or custom values and its own fade. The effect track holds triggers, which run once, and effects, which change values while they last. The sequence is written in code:
+
+```ts
+import { fromPanel, sequence, transport } from 'vippa/sequence';
+
+const player = sequence(fromPanel(p, settings), {
+  seconds: 30,
+  fade: 2, // seconds before each keyframe that its fade starts; 0 cuts
+  cut: ['Engine/detail'], // keys that never fade, such as settings that rebuild
+  scenes: list, // the scenes that keyframes name, as given to scenes()
+  keyframes: [
+    { at: 0, scene: 'Black and white, low definition', fade: 0 },
+    { at: 10, values: { 'Colour/saturation': 1 } },
+    { at: 20, values: { 'Colour/saturation': null }, fade: 'since' }, // null: back to its value before playing
+  ],
+  effects: [
+    // An effect: while it lasts, the strongest one sets its values.
+    { at: 12, length: 0.5, strength: 1, values: (get) => ({ 'Light/bloom': (get('bloom') as number) * 2 }) },
+    // A trigger: runs once when playback passes it, with a seeded rng.
+    { at: 15, run: ({ rng }) => burst(rng()) },
+  ],
+});
+transport(p, player, { onFrame: (report) => report.changed.length && rebuild() });
+```
+
+- **Keyframes.** `at` is in seconds and snaps to frames (`fps`, default 60). `fade` is the seconds before `at` that the fade starts, `0` for a cut, or `'since'` to fade from the previous keyframe that names the same setting; the default is the sequence's `fade`, which defaults to 0. `ease` shapes a fade (default smoothstep). Strings, booleans and keys in `cut` switch at arrival. Colors held as numbers (`0xff0000`) must be listed in `cut`, or they fade as garbage; color objects switch at arrival.
+- **Effects.** An effect is `{ at, length, strength, values(get, effect, t), level?(t) }`. Among the effects active at a time, the one with the highest `level(t)` (default `strength`) sets its values; `get(key)` reads the value track, or the value before playing. When it ends, keys only the effect set go back. A trigger is `{ at, run({ t, rng }) }`; its `rng` gives the same numbers on every pass. A generator, `{ generate({ seconds, seed, get, rng }) }`, returns effects and triggers when the sequence compiles, seeded by the sequence's `seed`.
+- **Bindings.** Keys are panel paths such as `Look/saturation`, or just the property name when only one control has it. `fromPanel(panel, obj?)` writes through the panel's controls, without callbacks, and writes keys that no control has to `obj`; it binds the controls that exist when you call it. `fromObject(obj)` writes a plain object, with no panel, and resolves a path by its last part, so the same sequence runs headless.
+- **The player.** `apply(t)` writes the values at `t` and fires the triggers and effects since the previous `t`; time only moves forward, so call `seek(t)` to jump (it fires nothing), or `apply(t, { wrap: true })` for a loop. The first `apply` fires what is at exactly `t`. `at(t)` returns the values without writing them, `mute()` turns the effects off, and `restore()` puts back the values from before the first `apply` or `seek`. Each of `apply`, `seek` and `restore` returns a report: `changed` (the cut keys that were written, so rebuild when it isn't empty), `started` (effects that started, for sound), `active`, and `seek`. `onRestore(cb)` hears every restore, including Reset.
+- **The transport.** `transport(panel, player, { label?, open?, icon?, loop?, onFrame? })` adds a section with Play and Pause, a scrub bar, Loop, the time, and "Effects while paused". Play runs on the wall clock. Pausing mutes the effects unless that box is checked. Every report, including a restore's, goes to `onFrame(report, t)`. Its `dispose()` restores.
+- **Engaged mode.** From the first `apply` or `seek` until `restore()`, the panel is engaged: `persist` saves nothing, Reset (and the free `reset()`) stops the sequence and puts back the values from before it, clicking a scene stops it first, and Copy copies the values on screen. To change something, pause and drag a slider: the picture follows, but the edit isn't saved, and `restore()` drops it. Only one sequence can be engaged in a panel at a time.
+
+For a frame-exact export, read `player.effects` once (it compiles on each read until the sequence engages), then `apply(i / fps)` for each frame `i`, then `restore()`:
+
+```ts
+const effects = player.effects; // for the sound
+player.apply(0);
+for (let i = 0; i < warmup; i++) step(); // what is at 0 s has fired once
+for (let i = 0; i <= 30 * 60; i++) record(player.apply(i / 60)); // apply(0) again fires nothing
+player.restore();
+```
 
 ### Search
 
@@ -173,7 +219,7 @@ The design (written while the project was called reglage) is in [docs/designs](h
 
 ## Credits
 
-Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org). The presets' check icon is from [Lucide](https://lucide.dev) (ISC license). The flow-field example is inspired by Tyler Hobbs's essay [Flow Fields](https://www.tylerxhobbs.com/words/flow-fields).
+Based on the idea of [dat.gui](https://github.com/dataarts/dat.gui) by Google Data Arts Team; no code is copied. Color conversion uses [culori](https://culorijs.org). The scenes' check icon is from [Lucide](https://lucide.dev) (ISC license). The flow-field example is inspired by Tyler Hobbs's essay [Flow Fields](https://www.tylerxhobbs.com/words/flow-fields).
 
 ## License
 

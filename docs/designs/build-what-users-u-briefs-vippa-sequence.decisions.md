@@ -245,3 +245,63 @@ Choices made without the user while designing and building
     *   Contested: "the Technical Plan has too much implementation detail". The implementer works from this doc alone, and G6's parity depends on the evaluator's exact rules.
 *   **Source:** judgment
 *   **Why:** Each declined fix adds work outside the Goals, or reverses one of the author's choices.
+
+## D35: How does Reset's enabled state catch up when a sequence engages or is restored without a transport?
+*   **Phase / gate:** implement round 1, `fromPanel`'s `engage` and `release`
+*   **Options:** only the transport calls `panel.refresh()` (on pause and after a restore); `fromPanel`'s `engage(stop)` and `release()` also call `panel.refresh()`
+*   **Chosen:** `engage` and `release` in `src/sequence/bind.ts` call `panel.refresh()` once each
+*   **Source:** judgment
+*   **Why:** `actions` only updates on finish events, mutations and `refresh()`, so a player driven from code (no transport) would leave Reset disabled while engaged, and G3 says Reset is enabled. One refresh per engage costs nothing per frame.
+
+## D36: What `t` does a trigger's `run` get?
+*   **Phase / gate:** implement round 1, `player.apply`
+*   **Options:** the trigger's own `at`; the time passed to the `apply` call that fires it
+*   **Chosen:** the time of the `apply` call (the frame's time)
+*   **Source:** judgment
+*   **Why:** The trigger already knows its own `at`; the frame time is what it can't otherwise see, and it matches the `t` that `onFrame` gets.
+
+## D37: Does Play unmute before or after its first `apply`?
+*   **Phase / gate:** implement round 1, `transport.play()`
+*   **Options:** apply first, then unmute (the order the Technical Plan lists); unmute first
+*   **Chosen:** unmute first, then apply
+*   **Source:** judgment
+*   **Why:** After a pause the player is muted, and a muted `apply` reports `started: []`, so the effects at 0 s on a replay would never reach `onFrame` (and the sound). Unmuting first keeps the documented behaviour.
+
+## D38: Where does a scene click stop the sequence, relative to its name check?
+*   **Phase / gate:** implement round 1, `scenes.apply`
+*   **Options:** stop, then check the name; check the name, then stop
+*   **Chosen:** check the name first, then call `engaged.get(root)?.()`, then apply as before
+*   **Source:** judgment
+*   **Why:** `apply('Missing')` should throw without side effects, as it did before.
+
+## D39: Small evaluator details the doc leaves open
+*   **Phase / gate:** implement round 1, `compile.ts`
+*   **Options:** as listed
+*   **Chosen:**
+    *   a name in `cut` that nothing has throws `vippa: cut names <name>, which nothing has`;
+    *   a rejected keyframe value throws `vippa: keyframe at <at> s gives <name> a value it rejects`, and an unknown scene `vippa: keyframe at <at> s names no scene <scene>`;
+    *   a fade whose start value is not a number (a non-number rest value) cuts, as non-number values do;
+    *   an effect whose winning level is 0 or less sets nothing (the winner starts at level 0, as story.js's `g = 0` does).
+*   **Source:** judgment
+*   **Why:** Each matches the nearest stated rule (validation throws `vippa:` errors; non-numbers cut; story.js's winner rule) and keeps misspellings from passing silently.
+
+## D40: How is the transport row laid out?
+*   **Phase / gate:** implement round 1, `transport.ts` CSS
+*   **Options:** one row that wraps; two rows
+*   **Chosen:** one `.rg-transport` row that wraps: Play/Pause, the scrub bar and the readout on the first line, the two checkboxes (native, `accent-color: var(--a)`) on the next
+*   **Source:** judgment
+*   **Why:** The doc asks for one row; at 260 px the checkboxes don't fit beside the scrub bar. Native checkboxes avoid depending on the `checkbox` control's CSS, which may not be loaded.
+
+## D41: How are the port's keyframe tables kept under 124 lines?
+*   **Phase / gate:** implement round 1, `test/reference/maze/story-sequence.ts`
+*   **Options:** let Biome expand each keyframe object to one property per line; `// biome-ignore format` on the two tables
+*   **Chosen:** `// biome-ignore format` on `KEYS` and `GLITCH_RATE`, one keyframe per line as in story.js; the rest is formatted and linted
+*   **Source:** judgment
+*   **Why:** Expanded, the keyframe table alone would take about 60 lines and hide the story's shape; one line per keyframe reads like the original. The file is 106 lines.
+
+## D42: How was the README edited?
+*   **Phase / gate:** implement round 1, item 21
+*   **Options:** the `bruk:readme` skill in edit mode; direct edits in the README's existing style
+*   **Chosen:** direct edits: "Presets" became "Scenes" (with a paragraph on the deprecated `presets` alias), a new "Sequences" section, and engaged-mode notes on `persist`
+*   **Source:** judgment
+*   **Why:** The skill isn't available to the implementer in this run. The edits follow the README's existing voice and structure; a later pass with the skill can polish them.

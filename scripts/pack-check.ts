@@ -36,8 +36,12 @@ import assert from 'node:assert/strict';
 const core = await import('vippa');
 const color = await import('vippa/color');
 const icons = await import('vippa/icon');
-for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'note', 'presets', 'isFromPanel']) {
+const seq = await import('vippa/sequence');
+for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'note', 'presets', 'scenes', 'isFromPanel']) {
   assert.equal(typeof core[name], 'function', name + ' is a function');
+}
+for (const name of ['sequence', 'fromObject', 'fromPanel', 'transport']) {
+  assert.equal(typeof seq[name], 'function', name + ' is a function');
 }
 assert.equal(typeof color.color, 'function', 'color is a function');
 assert.equal(typeof icons.icon, 'function', 'icon is a function');
@@ -53,8 +57,10 @@ console.log('node import: ok');
     `import { folder, number, panel } from 'vippa';
 import { color, oklch } from 'vippa/color';
 import { icon } from 'vippa/icon';
+import { fromObject, sequence } from 'vippa/sequence';
 
 number(panel(), { a: 1 }, 'a');
+sequence(fromObject({ a: 0 }), { seconds: 1, keyframes: [{ at: 1, values: { a: 1 } }] });
 folder(panel(), 'F', { icon: icon([['circle', { cx: 12, cy: 12, r: 10 }]]) });
 color(panel(), { c: '#fff' }, 'c', { spaces: [oklch] });
 `,

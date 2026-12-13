@@ -11,7 +11,12 @@ export {
   type PresetsControl,
   type PresetsOptions,
   presets,
-} from './controls/presets.js';
+  type Scene,
+  type Scenes,
+  type ScenesControl,
+  type ScenesOptions,
+  scenes,
+} from './controls/scenes.js';
 export { type Search, search } from './controls/search.js';
 export { select } from './controls/select.js';
 export {

@@ -12,7 +12,10 @@
     "color",
     "oklch",
     "creative-coding",
-    "three.js"
+    "three.js",
+    "timeline",
+    "keyframes",
+    "animation"
   ],
   "license": "MIT",
   "repository": {
@@ -40,6 +43,10 @@
     "./icon": {
       "types": "./dist/icon.d.ts",
       "default": "./dist/icon.js"
+    },
+    "./sequence": {
+      "types": "./dist/sequence.d.ts",
+      "default": "./dist/sequence.js"
     },
     "./package.json": "./package.json"
   },
