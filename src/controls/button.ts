@@ -6,9 +6,8 @@ import { names } from '../core/types.js';
 export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
 .rg-btn:hover:not(:disabled){filter:brightness(1.25)}
 .rg-btn:disabled{opacity:.4;cursor:default}
-.rg-row>*>.rg-btn{display:flex;align-items:center;justify-content:space-between;background:0 0;box-shadow:inset 0 0 0 1px var(--l)}
-.rg-btn kbd{font:inherit;font-size:10px;color:var(--mu)}
-.rg-row>*>.rg-btn:hover:not(:disabled){filter:none;background:var(--f)}`;
+.rg-row>*>.rg-btn{display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 8px}
+.rg-btn kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:4px;background:var(--bg);box-shadow:inset 0 -1px 0 var(--l);font:inherit;font-size:9.5px;font-weight:500;line-height:1;color:var(--mu)}`;
 
 /**
  * A button that calls `obj[key]` with `obj` as `this`. `shortcut` is a key (as in
