@@ -2,8 +2,7 @@ import { adopt } from '../core/styles.js';
 import type { Child, Container } from '../core/types.js';
 import { internals } from '../core/types.js';
 
-const CSS = `/*rg:note*/.rg-note{padding:4px 12px 8px;color:var(--mu);line-height:1.4;overflow-wrap:anywhere;white-space:pre-line}
-.rg-panel>.rg-children>.rg-note{background:var(--hd)}`;
+const CSS = `/*rg:note*/.rg-note{padding:4px 12px 8px;color:var(--mu);line-height:1.4;overflow-wrap:anywhere;white-space:pre-line}`;
 
 export interface Note {
   readonly element: HTMLElement;

@@ -4,6 +4,7 @@ import { internals } from '../core/types.js';
 import { folder } from './folder.js';
 
 const CSS = `/*rg:fps*/.rg-fps{flex-direction:column;align-items:stretch;gap:6px}
+.rg-folder>.rg-children>.rg-row:has(>.rg-fps){padding-block:3px}
 .rg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .rg-stats div{display:flex;flex-direction:column;gap:1px;padding:4px 6px;border-radius:5px;background:var(--f)}
 .rg-stats span{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}

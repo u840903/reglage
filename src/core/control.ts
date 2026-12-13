@@ -176,10 +176,12 @@ export function createControl<V>(
     },
   };
   if (kind !== 'button') {
+    // Color objects are changed in place, so keep a copy of their channels.
+    const start = initial && typeof initial === 'object' ? { ...initial } : initial;
     entries.set(handle, {
       name,
-      // Color objects are changed in place, so keep a copy of their channels.
-      start: initial && typeof initial === 'object' ? { ...initial } : initial,
+      start,
+      base: start,
       read,
       snap: snap as (value: unknown) => unknown,
       accepts: renderer.accepts,

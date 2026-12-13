@@ -75,7 +75,7 @@ export function fmt(n: number, d: number): string {
   return s === '-0' ? '0' : s;
 }
 
-const round = (n: number, d: number): number => Number(n.toFixed(d));
+export const round = (n: number, d: number): number => Number(n.toFixed(d));
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 
 export function convert(color: ColorObj, mode: string): ColorObj {

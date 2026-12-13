@@ -2,21 +2,17 @@ import { report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Child, Container, Panel } from '../core/types.js';
 import { internals, sectionOf } from '../core/types.js';
-import { changed, changes, onFinishChange, reset, walk } from './state.js';
+import { moved, onFinishChange, reset, values, walk } from './state.js';
 
-const CSS = `/*rg:actions*/.rg-undo{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:0 0;color:var(--mu);cursor:pointer;transition:color .15s,background .15s}
-.rg-undo svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+const CSS = `/*rg:actions*/.rg-undo{flex:none;height:20px;padding:0 6px;border:0;border-radius:4px;background:0 0;color:var(--mu);font-size:10.5px;font-weight:500;cursor:pointer;transition:color .15s,background .15s}
 .rg-undo:hover:not(:disabled){color:var(--fg);background:var(--f)}
 .rg-undo:disabled{opacity:.35;cursor:default}
-.rg-undo.rg-done{color:var(--a)}`;
+.rg-undo.rg-done{color:var(--a)}
+.rg-panel:not([open])>summary>.rg-undo{display:none}`;
 
-const ICON = (paths: string): string =>
-  `<svg viewBox="0 0 14 14" aria-hidden="true">${paths}</svg>`;
-const COPY = ICON(
-  '<rect x="5" y="5" width="7" height="7" rx="1.5"/><path d="M2.5 9.5V4A1.5 1.5 0 0 1 4 2.5h5.5"/>',
-);
-const RESET = ICON('<path d="M2.6 7.6a4.5 4.5 0 1 0 1.3-3.8"/><path d="M3.2 1.8v2.4h2.4"/>');
-const DONE = ICON('<path d="m3 7.4 2.6 2.6L11 4.5"/>');
+const COPY = 'Copy';
+const RESET = 'Reset';
+const DONE = 'Copied';
 
 export interface Actions {
   /** Updates the buttons, for values changed outside the panel. */
@@ -27,8 +23,6 @@ export interface Actions {
 interface SectionButtons {
   copy: HTMLButtonElement;
   reset: HTMLButtonElement;
-  /** Whether `copy` is showing its "copied" check. */
-  done: boolean;
 }
 
 /** `owner` and every folder under it, with its path prefix (`A/B/`) relative to `owner`. */
@@ -43,9 +37,9 @@ function sections(owner: Container, prefix = '', out: [Container, string][] = []
 
 /**
  * Adds copy and reset buttons to the header of the panel and of every section that holds
- * values. Copy puts that section's changed values on the clipboard as JSON (the panel's keyed by
- * full path, a section's by path within it); reset puts them back. Each is disabled while
- * nothing it covers differs from its starting value.
+ * values. Copy puts all of that section's values on the clipboard as JSON (the panel's keyed by
+ * full path, a section's by path within it). Reset puts them back to where they started, or to
+ * the chosen preset, and is disabled while nothing it covers has moved from there.
  */
 export function actions(panel: Panel): Actions {
   const section = internals(panel);
@@ -61,10 +55,7 @@ export function actions(panel: Panel): Actions {
     try {
       await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
       show(true);
-      return window.setTimeout(() => {
-        show(false);
-        refresh();
-      }, 1200);
+      return window.setTimeout(() => show(false), 1200);
     } catch (error) {
       report(error);
       return 0;
@@ -72,8 +63,8 @@ export function actions(panel: Panel): Actions {
   };
 
   const update = (): void => {
-    // One walk of the panel; each section looks for a changed path under its prefix.
-    const changedPaths = [...walk(section)].filter(([, e]) => changed(e)).map(([path]) => path);
+    // One walk of the panel; each section looks for a moved path under its prefix.
+    const movedPaths = [...walk(section)].filter(([, e]) => moved(e)).map(([path]) => path);
     for (const [owner, prefix] of sections(panel)) {
       let buttons = added.get(owner);
       if (!buttons) {
@@ -81,11 +72,11 @@ export function actions(panel: Panel): Actions {
         if (walk(sec).size === 0) continue;
         const all = owner === panel;
         const summary = sec.body.parentElement!.querySelector(':scope>summary') as HTMLElement;
-        const button = (icon: string, title: string, run: () => void): HTMLButtonElement => {
+        const button = (text: string, title: string, run: () => void): HTMLButtonElement => {
           const el = document.createElement('button');
           el.type = 'button';
           el.className = 'rg-undo';
-          el.innerHTML = icon;
+          el.textContent = text;
           el.title = title;
           el.setAttribute('aria-label', title);
           summary.append(el);
@@ -102,11 +93,10 @@ export function actions(panel: Panel): Actions {
         };
         let timer = 0;
         const b: SectionButtons = {
-          copy: button(COPY, all ? 'Copy all changes' : `Copy changes in ${sec.name}`, async () => {
+          copy: button(COPY, all ? 'Copy all values' : `Copy values in ${sec.name}`, async () => {
             clearTimeout(timer);
-            timer = await toClipboard(changes(owner), (done) => {
-              b.done = done;
-              b.copy.innerHTML = done ? DONE : COPY;
+            timer = await toClipboard(values(owner), (done) => {
+              b.copy.textContent = done ? DONE : COPY;
               b.copy.classList.toggle('rg-done', done);
             });
           }),
@@ -119,14 +109,11 @@ export function actions(panel: Panel): Actions {
             }
             refresh();
           }),
-          done: false,
         };
         buttons = b;
         added.set(owner, b);
       }
-      const off = !changedPaths.some((p) => p.startsWith(prefix));
-      if (!buttons.done) buttons.copy.disabled = off;
-      buttons.reset.disabled = off;
+      buttons.reset.disabled = !movedPaths.some((p) => p.startsWith(prefix));
     }
   };
   const refresh = (): void => {

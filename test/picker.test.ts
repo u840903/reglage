@@ -50,18 +50,31 @@ describe('picker', () => {
     pointer(canvas, 'pointerup', r.left + r.width * 0.5, r.top + r.height * 0.25);
     expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(3);
     expect(onFinish).toHaveBeenCalledTimes(1);
-    expect(obj.c).toBe('oklch(0.75 0.2 200)');
+    // Half saturation, three-quarter value in OKHSV: a mid, moderately colorful cyan, same hue.
+    expect(obj.c).toMatch(/^oklch\(0\.\d+ 0\.\d+ 200\)$/);
+    const [l, c] = (/oklch\((\S+) (\S+)/.exec(obj.c) ?? []).slice(1).map(Number);
+    expect(l).toBeGreaterThan(0.5);
+    expect(l).toBeLessThan(0.8);
+    expect(c).toBeGreaterThan(0.03);
+    expect(c).toBeLessThan(0.15);
   });
 
-  test('arrow keys on the area change L and C', async () => {
+  test('arrow keys move the handle: left takes saturation, down takes value', async () => {
     const { obj, canvas } = setup();
+    const lc = (): [number, number] => {
+      const [l = 0, c = 0] = obj.c.slice(6, -1).split(' ').map(Number);
+      return [l, c];
+    };
     canvas.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(obj.c).toBe('oklch(0.7 0.155 200)');
-    await userEvent.keyboard('{ArrowUp}');
-    expect(obj.c).toBe('oklch(0.71 0.155 200)');
+    const [l0, c0] = lc();
+    await userEvent.keyboard('{ArrowLeft}');
+    const [l1, c1] = lc();
+    expect(c1).toBeLessThan(c0);
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
-    expect(obj.c).toBe('oklch(0.61 0.155 200)');
+    const [l2] = lc();
+    expect(l2).toBeLessThan(l1);
+    expect(obj.c).toMatch(/ 200\)$/); // the hue doesn't move
+    expect(l0).toBeGreaterThan(0);
   });
 
   test('moving the hue slider redraws once per animation frame', async () => {
@@ -89,7 +102,7 @@ describe('picker', () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
-  test('pixels outside the bound gamut are dimmed', async () => {
+  test('the area is a full, opaque square of colors', async () => {
     const { canvas } = setup('#ff0000');
     await frames(2);
     const g = canvas.getContext('2d');
@@ -97,7 +110,12 @@ describe('picker', () => {
     expect(data).toBeDefined();
     if (!data) return;
     const alphaAt = (x: number, y: number): number => data[(y * canvas.width + x) * 4 + 3] ?? -1;
-    expect(alphaAt(0, 50)).toBe(255);
-    expect(alphaAt(canvas.width - 1, 50)).toBe(64);
+    for (const [x, y] of [
+      [0, 0],
+      [canvas.width - 1, 0],
+      [0, canvas.height - 1],
+      [canvas.width - 1, canvas.height - 1],
+    ] as const)
+      expect(alphaAt(x, y)).toBe(255);
   });
 });

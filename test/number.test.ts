@@ -194,3 +194,53 @@ test('the number box beside a slider shows a border while focused', () => {
   box.focus();
   expect(getComputedStyle(box).borderTopColor).not.toBe(clear);
 });
+
+test('unit is shown after the value, and typing it is optional', () => {
+  const p = makePanel();
+  const o = { n: 49, w: 10 };
+  const c = number(p, o, 'n', { min: 1, max: 250, step: 1, unit: 'k' });
+  const box = q<HTMLInputElement>(c.element, 'input.rg-num');
+  expect(box.value).toBe('49k');
+  box.value = '60k';
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect(o.n).toBe(60);
+  box.value = '70';
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect(o.n).toBe(70);
+  expect(box.value).toBe('70k');
+  const free = number(p, o, 'w', { unit: ' px' });
+  expect(q<HTMLInputElement>(free.element, 'input').value).toBe('10 px');
+});
+
+test('compact shows 49k and 1.2M and reads 30000, 30k and 0.03M alike', () => {
+  const p = makePanel();
+  const o = { n: 49000 };
+  const c = number(p, o, 'n', { min: 1000, max: 2e6, step: 1000, compact: true });
+  const box = q<HTMLInputElement>(c.element, 'input.rg-num');
+  expect(box.value).toBe('49k');
+  const type = (text: string): void => {
+    box.value = text;
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  };
+  type('30000');
+  expect([o.n, box.value]).toEqual([30000, '30k']);
+  type('45k');
+  expect(o.n).toBe(45000);
+  type('0.05M');
+  expect(o.n).toBe(50000);
+  type('1.2M');
+  expect([o.n, box.value]).toEqual([1200000, '1.2M']);
+});
+
+test('compact shows the exact value, so it can be typed back', () => {
+  const p = makePanel();
+  const o = { n: 1234 };
+  const c = number(p, o, 'n', { compact: true });
+  const box = q<HTMLInputElement>(c.element, 'input.rg-num');
+  expect(box.value).toBe('1.234k');
+  box.value = '1.23k';
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect([o.n, box.value]).toEqual([1230, '1.23k']);
+  c.set(999999);
+  expect(box.value).toBe('999.999k');
+});

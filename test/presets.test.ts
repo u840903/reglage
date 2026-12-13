@@ -9,6 +9,7 @@ import {
   onFinishChange,
   persist,
   presets,
+  reset,
 } from '../src/index.ts';
 import { makePanel, q } from './helpers.ts';
 
@@ -165,14 +166,39 @@ describe('presets details', () => {
     expect(pressed(p)).toEqual(['Full']);
   });
 
-  test('Reset all from actions() clears the check', () => {
-    const { p } = setup();
+  test('after a preset, Reset returns to the preset and stays disabled until a tweak', () => {
+    const { p, values, cost } = setup();
     const ctl = presets(p, LIST);
     actions(p);
+    const resetAll = q<HTMLButtonElement>(p.root, '.rg-panel>summary>[title="Reset all"]');
     ctl.apply('Colour HD');
+    expect(resetAll.disabled).toBe(true);
+    const box = q<HTMLInputElement>(p.root, '.rg-num');
+    box.value = '3';
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(values.bloom).toBe(3);
+    expect(resetAll.disabled).toBe(false);
+    resetAll.click();
+    expect(values).toEqual({ bloom: 1, saturation: 1 });
+    expect(cost.detail).toBe(2);
     expect(pressed(p)).toEqual(['Colour HD']);
-    q<HTMLButtonElement>(p.root, '.rg-panel>summary>[title="Reset all"]').click();
-    expect(pressed(p)).toEqual([]);
+    expect(resetAll.disabled).toBe(true);
+  });
+
+  test('with a key, the chosen preset is remembered, so Reset returns to it after a reload', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const first = setup();
+    presets(first.p, LIST, { key: 'pre', storage }).apply('Black & white LD');
+    expect(store.get('pre')).toBe('Black & white LD');
+    const { p, cost } = setup();
+    presets(p, LIST, { key: 'pre', storage });
+    cost.detail = 3;
+    reset(p);
+    expect(cost.detail).toBe(0.5);
   });
 
   test('dispose() removes its onFinishChange listener', () => {

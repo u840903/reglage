@@ -5,10 +5,23 @@ export { folder } from './controls/folder.js';
 export { type FpsMonitor, fps } from './controls/fps.js';
 export { type Note, note } from './controls/note.js';
 export { number } from './controls/number.js';
-export { type Preset, type Presets, type PresetsControl, presets } from './controls/presets.js';
+export {
+  type Preset,
+  type Presets,
+  type PresetsControl,
+  type PresetsOptions,
+  presets,
+} from './controls/presets.js';
 export { type Search, search } from './controls/search.js';
 export { select } from './controls/select.js';
-export { changes, onFinishChange, type PersistOptions, persist, reset } from './controls/state.js';
+export {
+  changes,
+  onFinishChange,
+  type PersistOptions,
+  persist,
+  reset,
+  values,
+} from './controls/state.js';
 export { text } from './controls/text.js';
 export { isFromPanel } from './core/isolation.js';
 export { panel } from './core/panel.js';

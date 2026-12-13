@@ -81,6 +81,8 @@ export interface Entry {
   readonly name: string;
   /** The value the control was created with; objects are copied. */
   readonly start: unknown;
+  /** The value `reset` returns to: `start`, or the value the chosen preset gave it. */
+  base: unknown;
   read(): unknown;
   snap(value: unknown): unknown;
   /** Truthy, without throwing, when a stored value can be shown. */
