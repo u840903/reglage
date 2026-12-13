@@ -5,7 +5,10 @@ import { names } from '../core/types.js';
 
 export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
 .rg-btn:hover:not(:disabled){filter:brightness(1.25)}
-.rg-btn:disabled{opacity:.4;cursor:default}`;
+.rg-btn:disabled{opacity:.4;cursor:default}
+.rg-row>*>.rg-btn{display:flex;align-items:center;justify-content:space-between;height:24px;margin:0 -8px;background:0 0;text-align:left}
+.rg-row>*>.rg-btn:hover:not(:disabled){filter:none;background:var(--f)}
+.rg-row>*>.rg-btn::after{content:"";width:4px;height:4px;margin-right:3px;border:solid var(--mu);border-width:1.5px 1.5px 0 0;rotate:45deg}`;
 
 /** A button that calls `obj[key]` with `obj` as `this`. */
 export function button<T extends object, K extends KeysOf<T, () => unknown>>(
