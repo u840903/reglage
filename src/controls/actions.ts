@@ -5,7 +5,7 @@ import { internals, sectionOf } from '../core/types.js';
 import { BUTTON_CSS } from './button.js';
 import { changed, changes, onFinishChange, reset, walk } from './state.js';
 
-const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;display:flex;gap:6px;margin-top:-1px;padding:8px 12px;border-top:1px solid var(--l);background:var(--bg)}
+const CSS = `/*rg:actions*/.rg-actions{position:sticky;bottom:0;display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--l);background:var(--bg)}
 .rg-actions .rg-btn{height:24px}
 .rg-undo{flex:none;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:0 0;color:var(--mu);cursor:pointer;transition:color .15s,background .15s}
 .rg-undo svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -172,7 +172,7 @@ export function actions(panel: Panel): Actions {
   const off = onFinishChange(panel, refresh);
   // Sections and controls added later get their buttons and counts too. Mutations inside
   // section headers are this function's own buttons, so they don't count.
-  const body = root.querySelector('.rg-panel>.rg-children') as HTMLElement;
+  const { body } = section;
   const observer = new MutationObserver((records) => {
     if (records.some((r) => !(r.target as Element).closest('summary'))) refresh();
   });

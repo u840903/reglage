@@ -7,6 +7,7 @@ import {
   fps,
   number,
   panel,
+  search,
   select,
   text,
 } from '../src/index.ts';
@@ -66,6 +67,7 @@ button(more, extra, 'shuffle', { label: 'Shuffle speed' });
 
 fps(p);
 actions(p);
+search(p);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const readout = document.querySelector<HTMLParagraphElement>('#readout');

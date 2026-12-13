@@ -40,8 +40,8 @@ describe('fps', () => {
     const p = makePanel();
     const m = fps(p);
     const canvas = q(m.element, 'canvas');
-    const row = q(m.element, '.rg-row');
-    expect(canvas.getBoundingClientRect().width).toBe(row.getBoundingClientRect().width);
+    const stats = q(m.element, '.rg-stats');
+    expect(canvas.getBoundingClientRect().width).toBe(stats.getBoundingClientRect().width);
   });
 
   test('counts only tick() calls once the app calls tick()', async () => {

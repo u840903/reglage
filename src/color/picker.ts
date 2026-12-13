@@ -32,7 +32,7 @@ const LABELS = ['lightness', 'chroma', 'hue', 'alpha'];
 const MAXES = [1, MAX_C, 360, 1];
 
 const clamp = (v: number, hi = 1): number => Math.min(hi, Math.max(0, v));
-const make = <K extends keyof HTMLElementTagNameMap>(
+export const make = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Partial<HTMLElementTagNameMap[K]>,
 ): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), props);

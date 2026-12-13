@@ -39,7 +39,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), `open` and `search`. Labels too long for their column end in "…" and show the full name on hover. `folder(parent, title, { open? })` nests a collapsible group. Panels with 8 or more rows show a search field that filters controls by label and folder title (every word must match); `search: true` or `false` forces it on or off. Escape clears it. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -84,6 +84,10 @@ actions(p);                             // Copy changes, Reset all, and a reset 
 - `onFinishChange(container, cb)` calls `cb(value, path)` once per committed edit to any control inside, with the path relative to that container. It returns an unsubscribe function.
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
+
+### Search
+
+`search(panel)` adds a search field under the panel title, for panels with many controls. It filters rows by label, property name and the titles of the folders around them; every word must match, so "physics drag" finds `drag` in the Physics folder. Folders with matches open while you search and go back to how they were when you clear it. Escape clears the field.
 
 ### Frame rate
 

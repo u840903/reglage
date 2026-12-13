@@ -1,6 +1,7 @@
 import { createControl, report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
+import { names } from '../core/types.js';
 
 export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
 .rg-btn:hover:not(:disabled){filter:brightness(1.25)}
@@ -21,6 +22,7 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
     el.className = 'rg-btn';
     el.id = ctx.id;
     el.textContent = options.label ?? String(key);
+    names.set(widget.parentElement as Element, `${el.textContent} ${String(key)}`);
     widget.append(el);
     let userDisabled = false;
     let busy = false;

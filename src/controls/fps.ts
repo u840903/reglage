@@ -143,7 +143,7 @@ export function fps(
       section.dispose();
     },
   };
-  inner.mount(row);
+  inner.body.append(row);
   // Disposing the section (directly or through its parent) stops the loop too.
   inner.children.add({ refresh() {}, dispose: () => handle.dispose() });
   rafId = requestAnimationFrame(loop);

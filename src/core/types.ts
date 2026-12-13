@@ -15,11 +15,6 @@ export interface PanelOptions {
   labelWidth?: number | string;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
-  /**
-   * Shows a search field that filters controls by label and folder title. Default: shown once
-   * the panel holds 8 or more rows.
-   */
-  search?: boolean;
 }
 
 export interface Panel {
@@ -68,7 +63,8 @@ export type FinishListener = (value: unknown, path: string) => void;
 export interface ContainerInternals {
   readonly root: ShadowRoot;
   readonly signal: AbortSignal;
-  mount(row: HTMLElement): void;
+  /** The element rows and folders are appended to. */
+  readonly body: HTMLElement;
   readonly children: Set<Child>;
   /** Folder title, or `''` for a panel. */
   readonly name: string;
@@ -94,6 +90,9 @@ export interface Entry {
 }
 
 const registry = new WeakMap<Container, ContainerInternals>();
+
+/** What `search` matches a row by: its label and property name. Folder titles come from the tree. */
+export const names: WeakMap<Element, string> = new WeakMap();
 
 /** Value controls, for the state functions. */
 export const entries: WeakMap<Child, Entry> = new WeakMap();

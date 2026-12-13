@@ -16,7 +16,7 @@ describe('panel', () => {
   test('is fixed top-right by default and static inside a container', () => {
     const fixed = makePanel();
     expect(getComputedStyle(fixed.host).position).toBe('fixed');
-    expect(fixed.host.style.top).toBe('8px');
+    expect(fixed.host.style.top).toBe('16px');
     expect(fixed.host.style.right).toBe('16px');
 
     const box = document.createElement('div');
