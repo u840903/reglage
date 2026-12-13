@@ -10,6 +10,17 @@ async function typeInto(el: HTMLInputElement, text: string): Promise<void> {
 }
 
 describe('number', () => {
+  test('the box next to a slider shows a text cursor, not a drag cursor', () => {
+    const p = makePanel();
+    const slider = number(p, { v: 1 }, 'v', { min: 0, max: 5 });
+    const box = slider.element.querySelector('.rg-num') as HTMLElement;
+    expect(getComputedStyle(box).cursor).toBe('text');
+    const drag = number(p, { w: 1 }, 'w');
+    expect(getComputedStyle(drag.element.querySelector('.rg-num') as HTMLElement).cursor).toBe(
+      'ew-resize',
+    );
+  });
+
   test('renders a slider with both bounds and a box otherwise', () => {
     const p = makePanel();
     const ranged = number(p, { a: 1 }, 'a', { min: 0, max: 5 });

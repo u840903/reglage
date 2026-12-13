@@ -3,7 +3,7 @@ import type { Child, ContainerInternals, Panel } from '../core/types.js';
 import { internals, names, sectionOf } from '../core/types.js';
 
 const CSS = `/*rg:search*/.rg-fixed>.rg-search{position:sticky;top:var(--hh);z-index:1}
-.rg-search{position:relative;display:flex;padding:0 12px 10px;margin-bottom:4px;border-bottom:1px solid var(--l);background:var(--hd)}
+.rg-search{position:relative;display:flex;padding:0 12px 10px;background:var(--hd)}
 .rg-search input{padding-left:24px}
 .rg-search::before,.rg-search::after{content:"";position:absolute;border:solid var(--mu);pointer-events:none}
 .rg-search::before{left:20px;top:6px;width:6px;height:6px;border-width:1.5px;border-radius:50%}
@@ -54,6 +54,9 @@ export function search(panel: Panel): Search {
         const text = `${path} ${names.get(row) ?? ''}`.toLowerCase();
         row.hidden = !terms.every((t) => text.includes(t));
         if (!row.hidden) shown++;
+      } else if (row.classList.contains('rg-note')) {
+        // Notes describe the rows around them, so they step aside in a search.
+        row.hidden = terms.length > 0;
       }
     }
     for (const child of sec.children) {

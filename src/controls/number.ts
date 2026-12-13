@@ -3,10 +3,12 @@ import { adopt } from '../core/styles.js';
 import type { Container, Control, KeysOf } from '../core/types.js';
 
 const CSS = `/*rg:number*/.rg-num{cursor:ew-resize;touch-action:none;font-variant-numeric:tabular-nums}
-.rg-num:focus{cursor:text}
-.rg-widget>.rg-num.rg-short{flex:0 0 48px;padding:0 4px}
+.rg-num:focus,.rg-num.rg-short{cursor:text}
+.rg-widget>.rg-num.rg-short{flex:0 0 48px;padding:0 4px;border-color:transparent}
 .rg-range{flex:1;appearance:none;height:14px;background:0 0;cursor:pointer}
 .rg-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(var(--mu) 0 0) 0/var(--p,0%) 100% no-repeat,var(--l)}
+input.rg-range::-webkit-slider-thumb{width:8px;height:8px;margin-top:-3px;background:var(--a)}
+input.rg-range::-moz-range-thumb{width:8px;height:8px;background:var(--a)}
 .rg-range::-moz-range-track{height:2px;border-radius:1px;background:var(--l)}
 .rg-range::-moz-range-progress{height:2px;border-radius:1px;background:var(--mu)}`;
 

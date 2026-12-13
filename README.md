@@ -39,20 +39,23 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `icon` (see [Icons](#icons)), `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open?, icon? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
 | Function | Binds to | Notes |
 | :--- | :--- | :--- |
-| `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
+| `number(parent, obj, key, { min?, max?, step?, label? })` | `number` | A slider plus a number box you type into when both `min` and `max` are given; otherwise a box you can drag sideways (Shift ×10, Alt ×0.1) or type into |
 | `text(parent, obj, key, { label?, multiline? })` | `string` | `multiline` gives a textarea |
 | `checkbox(parent, obj, key, { label? })` | `boolean` | |
 | `button(parent, obj, key, { label?, shortcut? })` | function | Called with `obj` as `this`; disabled while a returned promise is pending. `shortcut` is a key that clicks it from anywhere on the page, except while typing in a field, and is shown on the button |
 | `select(parent, obj, key, { options, label? })` | any | `options` is an array, or a record of label to value |
+| `note(parent, text)` | nothing | A line of muted text, such as a hint about keys; line breaks are kept |
 | `color(parent, obj, key, { spaces?, label? })` | color | From `vippa/color`; see below |
 
-Every control except `button` returns a handle:
+`note` returns `{ element, set(text), dispose() }`. It holds no value, so `persist` and `changes` skip it, and `search` hides it while a search is typed.
+
+Every control except `button` and `note` returns a handle:
 
 - `get()` and `set(value)`: read and write `obj[key]`. `set` updates the panel and fires no callbacks.
 - `onChange(cb)` fires on every input, and `onFinishChange(cb)` once when an edit is committed. Both return an unsubscribe function, and both fire only for user input.
@@ -85,13 +88,47 @@ actions(p);                             // copy and reset buttons in each header
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
 
+### Presets
+
+`presets(panel, list, { label?, open?, icon? })` adds a section at the top of the panel with one clickable row per preset, showing its name and a short description. Each preset gives values by path, as `changes()` does:
+
+```ts
+presets(p, {
+  'Colour, high definition': {
+    description: 'Saturated and detailed. Heavy on the GPU.',
+    values: { 'Colour/saturation': 1, 'Light/bloom': 0.6, 'Engine/detail': 2 },
+  },
+  'Black and white, low definition': {
+    description: 'Grey and simple. Light on the GPU.',
+    values: { 'Engine/detail': 0.5 },
+  },
+});
+```
+
+Clicking one sets the controls it names to its values and every other control back to the value it was created with, as user edits, so `onFinishChange` and `persist` see them. The preset the current values match is marked with a check; changing something by hand clears the mark. Call it after `persist`, so it starts from the restored values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A preset that names a path no control has throws.
+
 ### Search
 
 `search(panel)` adds a search field under the panel title, for panels with many controls. It filters rows by label, property name and the titles of the folders around them; every word must match, so "physics drag" finds `drag` in the Physics folder. Folders with matches open while you search and go back to how they were when you clear it. Escape clears the field.
 
+### Icons
+
+`panel` and `folder` take an `icon`: any element, shown before the title. `icon(node)` from `vippa/icon` draws a 14px one, in the muted text color, from the format of [Lucide](https://lucide.dev), so any of its icons works as it is, and your bundle holds only the icons you import:
+
+```ts
+import { folder } from 'vippa';
+import { icon } from 'vippa/icon';
+import { Sun, Waves } from 'lucide';
+
+folder(p, 'Motion', { icon: icon(Waves) });
+folder(p, 'Light', { icon: icon(Sun) });
+```
+
+An icon there is a list of `[tag, attributes]` pairs in a 24×24 box, drawn with a 2px stroke in the text color, so you can also write your own. Install `lucide` yourself; vippa doesn't depend on it.
+
 ### Frame rate
 
-`fps(parent, { label?, open? })` adds its own collapsible section (titled "FPS" by default) showing the current frame rate and the average, lowest and highest rate of the last 30 seconds, above a full-width graph of that period. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+`fps(parent, { label?, open?, icon? })` adds its own collapsible section (titled "FPS" by default) showing the current frame rate and the average, lowest and highest rate of the last 30 seconds, above a full-width graph of that period. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
 
 ### Colors
 

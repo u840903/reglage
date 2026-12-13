@@ -9,6 +9,7 @@ export function createSection(
   className: string,
   title: string,
   open: boolean,
+  icon?: Element,
 ): { details: HTMLDetailsElement; body: HTMLDivElement } {
   const details = document.createElement('details');
   details.className = className;
@@ -16,6 +17,7 @@ export function createSection(
   const summary = document.createElement('summary');
   const name = document.createElement('span');
   name.textContent = title;
+  if (icon) summary.append(icon);
   summary.append(name);
   const body = document.createElement('div');
   body.className = 'rg-children';
@@ -47,6 +49,7 @@ export function panel(options: PanelOptions = {}): Panel {
     'rg-panel',
     options.title ?? 'Controls',
     options.open ?? true,
+    options.icon,
   );
   root.append(details);
 

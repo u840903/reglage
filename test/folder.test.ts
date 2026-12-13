@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { isLoopRunning } from '../src/core/listen.ts';
+import { icon } from '../src/icon.ts';
 import { folder, number } from '../src/index.ts';
 import { makePanel, q } from './helpers.ts';
 
@@ -13,6 +14,24 @@ describe('folder', () => {
     expect(inner.element.parentElement?.closest('details')).toBe(outer.element);
     expect(inner.element.querySelector('summary')?.textContent).toBe('Inner');
     expect(inner.element.querySelector('[data-control=number]')).not.toBeNull();
+  });
+
+  test('an icon is drawn before the title, in the lucide format', () => {
+    const p = makePanel({ icon: icon([['circle', { cx: '12', cy: '12', r: '10' }]]) });
+    const f = folder(p, 'Motion', {
+      icon: icon([
+        ['path', { d: 'M2 12h20', key: 'a' }],
+        ['circle', { cx: 12, cy: 12, r: 3 }],
+      ]),
+    });
+    const svg = f.element.querySelector('summary > svg.rg-icon') as SVGSVGElement;
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.nextElementSibling?.textContent).toBe('Motion');
+    expect(svg.querySelector('path')?.getAttribute('d')).toBe('M2 12h20');
+    expect(svg.querySelector('path')?.hasAttribute('key')).toBe(false);
+    expect(svg.querySelector('circle')?.getAttribute('r')).toBe('3');
+    expect(q(p.root, '.rg-panel > summary > svg.rg-icon')).not.toBeNull();
+    expect(folder(p, 'Plain').element.querySelector('svg')).toBeNull();
   });
 
   test('folders are open by default, and open(false) collapses them', () => {
