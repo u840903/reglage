@@ -39,7 +39,8 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
       addEventListener(
         'keydown',
         (e) => {
-          const t = e.target as HTMLElement;
+          // The real target, even inside another shadow root (e.target is retargeted).
+          const t = e.composedPath()[0] as HTMLElement;
           if (
             e.key.toLowerCase() !== want ||
             e.repeat ||
@@ -55,7 +56,8 @@ export function button<T extends object, K extends KeysOf<T, () => unknown>>(
           e.preventDefault();
           el.click();
         },
-        { signal: ctx.signal },
+        // Capture, so the panel's key isolation can't swallow it while a panel control has focus.
+        { capture: true, signal: ctx.signal },
       );
     }
     let userDisabled = false;

@@ -112,4 +112,21 @@ describe('button', () => {
     press(document.body);
     expect(obj.go).toHaveBeenCalledTimes(1);
   });
+
+  test('shortcut works while a panel control has focus, but not in a field inside another shadow root', () => {
+    const p = makePanel();
+    const obj = { go: vi.fn() };
+    const b = button(p, obj, 'go', { shortcut: 'g' });
+    const key = { key: 'g', bubbles: true, composed: true };
+    // The panel stops keys from its focused controls; the shortcut must still see them.
+    q<HTMLButtonElement>(b.element, 'button').dispatchEvent(new KeyboardEvent('keydown', key));
+    expect(obj.go).toHaveBeenCalledTimes(1);
+    const other = document.createElement('div');
+    const field = document.createElement('input');
+    other.attachShadow({ mode: 'open' }).append(field);
+    document.body.append(other);
+    field.dispatchEvent(new KeyboardEvent('keydown', key));
+    expect(obj.go).toHaveBeenCalledTimes(1);
+    other.remove();
+  });
 });

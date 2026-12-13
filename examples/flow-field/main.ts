@@ -134,8 +134,8 @@ button(go, state, 'reseed', { label: 'New seed', shortcut: 'n' });
 button(go, state, 'randomize', { label: 'Randomize', shortcut: 'r' });
 
 fps(p, { open: false });
-actions(p);
 persist(p, { key: 'vippa-flow-field' });
+actions(p);
 syncCustom();
 
 // --- GPU setup -------------------------------------------------------------
