@@ -2,7 +2,7 @@ import { report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Child, Container, Panel } from '../core/types.js';
 import { internals, sectionOf } from '../core/types.js';
-import { moved, onFinishChange, reset, values, walk } from './state.js';
+import { engaged, moved, onFinishChange, reset, values, walk } from './state.js';
 
 const CSS = `/*rg:actions*/.rg-undo{flex:none;height:20px;padding:0 6px;border:0;border-radius:4px;background:0 0;color:var(--mu);font-size:10.5px;font-weight:500;cursor:pointer;transition:color .15s,background .15s}
 .rg-undo:hover:not(:disabled){color:var(--fg);background:var(--f)}
@@ -39,7 +39,8 @@ function sections(owner: Container, prefix = '', out: [Container, string][] = []
  * Adds copy and reset buttons to the header of the panel and of every section that holds
  * values. Copy puts all of that section's values on the clipboard as JSON (the panel's keyed by
  * full path, a section's by path within it). Reset puts them back to where they started, or to
- * the chosen preset, and is disabled while nothing it covers has moved from there.
+ * the chosen scene, and is disabled while nothing it covers has moved from there, unless a
+ * sequence is engaged: then it stops the sequence.
  */
 export function actions(panel: Panel): Actions {
   const section = internals(panel);
@@ -65,6 +66,7 @@ export function actions(panel: Panel): Actions {
   const update = (): void => {
     // One walk of the panel; each section looks for a moved path under its prefix.
     const movedPaths = [...walk(section)].filter(([, e]) => moved(e)).map(([path]) => path);
+    const playing = engaged.has(root);
     for (const [owner, prefix] of sections(panel)) {
       let buttons = added.get(owner);
       if (!buttons) {
@@ -113,7 +115,8 @@ export function actions(panel: Panel): Actions {
         buttons = b;
         added.set(owner, b);
       }
-      buttons.reset.disabled = !movedPaths.some((p) => p.startsWith(prefix));
+      // While a sequence is engaged, Reset is the way out of it, so it stays enabled.
+      buttons.reset.disabled = !playing && !movedPaths.some((p) => p.startsWith(prefix));
     }
   };
   const refresh = (): void => {

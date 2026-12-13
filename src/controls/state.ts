@@ -23,6 +23,13 @@ export function walk(
   return out;
 }
 
+/**
+ * Panels with an engaged sequence, by shadow root, with the function that stops it (restoring
+ * the values from before it engaged). A panel and its folders share one root. While a root is
+ * here, `persist` saves nothing and `reset` stops the sequence instead.
+ */
+export const engaged: WeakMap<ShadowRoot, () => void> = new WeakMap();
+
 export const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
 export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 /** Whether `e` differs from where `reset` would put it. */
@@ -80,11 +87,18 @@ export function values(
 }
 
 /**
- * Puts every control back to the value it was created with, or to the value the chosen preset
- * gave it, firing callbacks as a user edit.
+ * Puts every control back to the value it was created with, or to the value the chosen scene
+ * gave it, firing callbacks as a user edit. While a sequence is engaged in the panel, it stops
+ * the sequence instead, which puts back the values from before it engaged.
  */
 export function reset(container: Container): void {
-  for (const entry of walk(internals(container)).values()) {
+  const section = internals(container);
+  const stop = engaged.get(section.root);
+  if (stop) {
+    stop();
+    return;
+  }
+  for (const entry of walk(section).values()) {
     if (moved(entry)) load(entry, copy(entry.base), true);
   }
 }
@@ -98,7 +112,8 @@ export interface PersistOptions {
 
 /**
  * Restores saved values into the controls inside `container` (without callbacks), then saves
- * `changes(container)` after every committed edit. Call it after adding the controls.
+ * `changes(container)` after every committed edit. Call it after adding the controls. While a
+ * sequence is engaged in the panel, nothing is saved, so playback values never reach storage.
  * Returns a function that stops saving.
  */
 export function persist(container: Container, options: PersistOptions): () => void {
@@ -125,6 +140,7 @@ export function persist(container: Container, options: PersistOptions): () => vo
     queued = true;
     queueMicrotask(() => {
       queued = false;
+      if (engaged.has(section.root)) return;
       try {
         storage.setItem(options.key, JSON.stringify(changes(container)));
       } catch (error) {

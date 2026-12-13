@@ -16,7 +16,8 @@ const MARKERS = [
   'fps',
   'search',
   'note',
-  'presets',
+  'scenes',
+  'transport',
 ];
 
 interface Measure {
@@ -65,6 +66,9 @@ const names = [
   'extras',
   'actions',
   'search',
+  'sequence',
+  'sequence-panel',
+  'transport',
 ];
 const results = new Map<string, Measure>();
 for (const name of names) results.set(name, await measure(name));
@@ -92,6 +96,12 @@ if (pn.includes('share the path')) failures.push('panel-number contains the stat
 for (const word of ['oklab', 'lrgb']) {
   if (pn.includes(word)) failures.push(`panel-number contains culori code (${word})`);
 }
+if (pn.includes('which nothing has')) failures.push('panel-number contains the sequence');
+for (const word of ['oklab', 'lrgb']) {
+  if (get('sequence').code.includes(word)) {
+    failures.push(`sequence contains culori code (${word})`);
+  }
+}
 
 const extrasCost = get('extras').gzip - get('panel-number').gzip;
 console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 2048)`);
@@ -100,6 +110,11 @@ console.log(
 );
 console.log(
   `search cost over panel-number: ${get('search').gzip - get('panel-number').gzip} B gzip (no budget)`,
+);
+// Guidelines only: printed, never failing the run.
+console.log(`sequence core: ${get('sequence').gzip - get('empty').gzip} B gzip (guideline 2048)`);
+console.log(
+  `transport: ${get('transport').gzip - get('sequence-panel').gzip} B gzip (guideline 1536)`,
 );
 if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
 const BASIC_BUDGET = 7168;
