@@ -3,8 +3,8 @@ import { adopt } from '../core/styles.js';
 import type { ButtonControl, Container, KeysOf } from '../core/types.js';
 import { names } from '../core/types.js';
 
-export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:var(--f);border:0;border-radius:5px;cursor:pointer;transition:filter .15s}
-.rg-btn:hover:not(:disabled){filter:brightness(1.25)}
+export const BUTTON_CSS: string = `/*rg:button*/.rg-btn{flex:1;height:22px;padding:0 8px;background:light-dark(#fff,#242427);border:0;border-radius:6px;font-weight:500;cursor:pointer;box-shadow:inset 0 0 0 1px light-dark(#0000001a,#ffffff0d),inset 0 1px light-dark(#fff,#ffffff1f),0 1px 2px #0000001f;transition:background .15s}
+.rg-btn:hover:not(:disabled){background:light-dark(#f4f4f5,#2c2c30)}
 .rg-btn:disabled{opacity:.4;cursor:default}
 .rg-row>*>.rg-btn{display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 8px}
 .rg-btn kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:4px;background:var(--bg);box-shadow:inset 0 -1px 0 var(--l);font:inherit;font-size:9.5px;font-weight:500;line-height:1;color:var(--mu)}`;
