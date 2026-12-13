@@ -97,3 +97,19 @@ describe('presets', () => {
     expect(() => c.dispose()).not.toThrow();
   });
 });
+
+describe('presets with controls added afterwards', () => {
+  test('a control added after presets() still resets and still lets a preset match', async () => {
+    const { p, cost } = setup();
+    const ctl = presets(p, LIST);
+    const late = { gain: 1 };
+    number(folder(p, 'Late'), late, 'gain', { min: 0, max: 4 });
+    ctl.apply('Black & white LD');
+    expect(cost.detail).toBe(0.5);
+    expect(pressed(p)).toEqual(['Black & white LD']);
+    late.gain = 3;
+    p.refresh();
+    ctl.apply('Black & white LD');
+    expect(late.gain).toBe(1);
+  });
+});

@@ -15,6 +15,8 @@ const MARKERS = [
   'color',
   'fps',
   'search',
+  'note',
+  'presets',
 ];
 
 interface Measure {

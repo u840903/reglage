@@ -23,7 +23,7 @@ export function walk(
   return out;
 }
 
-const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
+export const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
 export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */

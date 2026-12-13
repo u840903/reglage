@@ -1,8 +1,8 @@
 import { adopt } from '../core/styles.js';
-import type { Child, Panel } from '../core/types.js';
+import type { Child, Entry, Panel } from '../core/types.js';
 import { internals } from '../core/types.js';
 import { folder } from './folder.js';
-import { accepts, load, onFinishChange, walk } from './state.js';
+import { accepts, copy, load, onFinishChange, walk } from './state.js';
 
 const CSS = `/*rg:presets*/.rg-preset{display:flex;align-items:center;gap:8px;width:calc(100% - 8px);margin:0 4px;padding:6px 10px 6px 6px;border:0;border-radius:6px;background:0 0;text-align:left;cursor:pointer;transition:background .15s}
 .rg-preset:hover{background:var(--f)}
@@ -49,10 +49,10 @@ export function presets(
   options: { label?: string; open?: boolean; icon?: Element } = {},
 ): PresetsControl {
   const section = internals(panel);
-  const all = walk(section);
+  const paths = walk(section);
   for (const [name, preset] of Object.entries(list)) {
     for (const path of Object.keys(preset.values)) {
-      if (!all.has(path))
+      if (!paths.has(path))
         throw new Error(`vippa: preset ${name} names ${path}, which no control has`);
     }
   }
@@ -62,7 +62,7 @@ export function presets(
   adopt(inner.root, 'presets', CSS);
   section.body.prepend(box.element);
 
-  const buttons = new Map<string, { el: HTMLButtonElement }>();
+  const buttons = new Map<string, HTMLButtonElement>();
   for (const [name, preset] of Object.entries(list)) {
     const el = document.createElement('button');
     el.type = 'button';
@@ -83,23 +83,23 @@ export function presets(
     icon.innerHTML = CHECK;
     el.append(text, icon);
     inner.body.append(el);
-    buttons.set(name, { el });
+    buttons.set(name, el);
   }
 
-  /** The value `path` has under the preset `name`. */
-  const target = (name: string, path: string): unknown => {
+  /** The value `path` has under the preset `name`: its own, or the control's starting value. */
+  const target = (name: string, path: string, entry: Entry): unknown => {
     const values = list[name]?.values ?? {};
-    return Object.hasOwn(values, path) ? values[path] : all.get(path)?.start;
+    return Object.hasOwn(values, path) ? values[path] : entry.start;
   };
   const matches = (name: string): boolean => {
     for (const [path, entry] of walk(section)) {
-      if (!Object.is(entry.snap(entry.read()), entry.snap(target(name, path)))) return false;
+      if (!Object.is(entry.snap(entry.read()), entry.snap(target(name, path, entry)))) return false;
     }
     return true;
   };
   const refresh = (): void => {
     const active = Object.keys(list).find(matches);
-    for (const [name, { el }] of buttons) el.setAttribute('aria-pressed', String(name === active));
+    for (const [name, el] of buttons) el.setAttribute('aria-pressed', String(name === active));
   };
 
   let applying = false;
@@ -108,10 +108,10 @@ export function presets(
     applying = true;
     try {
       for (const [path, entry] of walk(section)) {
-        const value = target(name, path);
+        const value = target(name, path, entry);
         if (Object.is(entry.snap(entry.read()), entry.snap(value)) || !accepts(entry, value))
           continue;
-        load(entry, value && typeof value === 'object' ? { ...value } : value, true);
+        load(entry, copy(value), true);
       }
     } finally {
       applying = false;
@@ -120,7 +120,7 @@ export function presets(
   };
 
   const signal = inner.signal;
-  for (const [name, { el }] of buttons) el.addEventListener('click', () => apply(name), { signal });
+  for (const [name, el] of buttons) el.addEventListener('click', () => apply(name), { signal });
   const stop = onFinishChange(panel, () => {
     if (!applying) refresh();
   });
