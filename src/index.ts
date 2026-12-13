@@ -1,3 +1,4 @@
+export { type Actions, actions } from './controls/actions.js';
 export { button } from './controls/button.js';
 export { checkbox } from './controls/checkbox.js';
 export { folder } from './controls/folder.js';

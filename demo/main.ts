@@ -1,5 +1,5 @@
 import { color, oklch } from '../src/color.ts';
-import { button, checkbox, folder, fps, number, panel, select, text } from '../src/index.ts';
+import { actions, checkbox, folder, fps, number, panel, select, text } from '../src/index.ts';
 
 const params = {
   speed: 1,
@@ -8,10 +8,6 @@ const params = {
   visible: true,
   shape: 'circle',
   tint: 'oklch(0.7 0.15 200)',
-  reset() {
-    params.speed = 1;
-    p.refresh();
-  },
 };
 
 const p = panel({ title: 'vippa demo' });
@@ -22,7 +18,6 @@ checkbox(p, params, 'visible');
 select(p, params, 'shape', { options: ['circle', 'square'] });
 const style = folder(p, 'Style');
 color(style, params, 'tint', { spaces: [oklch] });
-button(p, params, 'reset');
 
 // A larger set, to try search with many controls.
 const sim: Record<string, number> = {};
@@ -45,6 +40,7 @@ for (const group of ['Emitter', 'Physics', 'Render']) {
 }
 
 fps(p);
+actions(p);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 const readout = document.querySelector<HTMLParagraphElement>('#readout');

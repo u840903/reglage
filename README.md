@@ -66,7 +66,7 @@ A callback that throws is reported with `console.error` and doesn't stop the oth
 These free functions work on a panel or a folder, and address each control by its path: the folder titles and the property name, such as `Maze/width`.
 
 ```ts
-import { button, changes, folder, number, onFinishChange, persist, reset } from 'vippa';
+import { actions, folder, number, onFinishChange, persist } from 'vippa';
 
 const maze = folder(p, 'Maze');
 number(maze, settings, 'width', { min: 4, max: 64, step: 1 });
@@ -74,13 +74,10 @@ number(maze, settings, 'height', { min: 4, max: 64, step: 1 });
 
 persist(p, { key: 'my-app-tweaks' });   // restore saved values now, save after every edit
 onFinishChange(maze, () => rebuildMaze());
-
-button(p, {
-  copy: () => navigator.clipboard.writeText(JSON.stringify(changes(p), null, 2)),
-}, 'copy', { label: 'Copy changes' });
-button(p, { all: () => reset(p) }, 'all', { label: 'Reset all' });
+actions(p);                             // Copy changes, Reset all, and a reset per section
 ```
 
+- `actions(panel)` adds a bar at the bottom of the panel with **Copy changes** (the changed values as JSON, on the clipboard) and **Reset all**, and two small buttons in the header of every section that holds values: ⧉ copies that section's changed values (keyed by property name) and ↺ resets only that section. Each is disabled while nothing it covers has changed, and Copy shows how many values changed. Call `refresh()` on it after changing values from code.
 - `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the changed values by path, for example `{ "Maze/width": 24 }`.
 - `reset(container)` puts every control back to the value it was created with, firing `onChange` and `onFinishChange` as a user edit would.

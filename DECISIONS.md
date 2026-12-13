@@ -255,3 +255,10 @@ entries first.
 *   **Chosen:** Count animation frames by default; once the app calls `tick()`, count only its calls. Show the rate and the slowest frame of each 500 ms window, plus a 60-sample graph. A gap over 2 s (hidden tab) starts a new window instead of showing a dip.
 *   **Source:** judgment
 *   **Why:** Works with one line for apps that render every frame, and is still accurate for apps that render on demand.
+
+## D37: Built-in Copy and Reset after all?
+*   **Phase / gate:** `ui` branch, owner request ("reset and copy values global, its own thing in the bottom"; "every section should have its small reset button")
+*   **Options:** keep D35's free functions only; a built-in bar, opt in with `actions(panel)`
+*   **Chosen:** `actions(panel)` adds a sticky bottom bar with "Copy N changes" and "Reset all", plus ⧉ (copy that section's changes, keyed relative to the section) and ↺ (reset that section) in the header of each section that holds values, left of its −/+. The free functions from D35 stay as they were.
+*   **Source:** owner
+*   **Why:** Every app built the same two buttons. As a separate function it stays out of bundles that don't use it.

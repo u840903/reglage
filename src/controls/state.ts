@@ -2,7 +2,11 @@ import type { Container, ContainerInternals, Entry } from '../core/types.js';
 import { entries, internals, sectionOf } from '../core/types.js';
 
 /** Every value control under `section`, keyed by `Folder/…/key`, relative to `section`. */
-function walk(section: ContainerInternals, prefix = '', out = new Map<string, Entry>()) {
+export function walk(
+  section: ContainerInternals,
+  prefix = '',
+  out: Map<string, Entry> = new Map(),
+): Map<string, Entry> {
   for (const child of section.children) {
     const sub = sectionOf(child);
     if (sub) {
@@ -19,7 +23,7 @@ function walk(section: ContainerInternals, prefix = '', out = new Map<string, En
 }
 
 const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
-const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
+export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */
 function load(e: Entry, value: unknown, user: boolean): void {
