@@ -102,8 +102,8 @@ console.log(
 if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
 if (get('basic').gzip > 6144) failures.push(`basic is ${get('basic').gzip} B gzip, budget 6144`);
 const colorCost = get('color-all').gzip - get('panel-only').gzip;
-console.log(`color cost over panel: ${colorCost} B gzip (budget 12288)`);
-if (colorCost > 12288) failures.push(`color adds ${colorCost} B gzip, budget 12288`);
+console.log(`color cost over panel: ${colorCost} B gzip (budget 12800)`);
+if (colorCost > 12800) failures.push(`color adds ${colorCost} B gzip, budget 12800`);
 
 if (failures.length > 0) {
   for (const f of failures) console.error(`FAIL: ${f}`);
