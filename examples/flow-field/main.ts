@@ -35,7 +35,7 @@ const MAX = 250000;
 
 const state = {
   /** Thousands of particles. */
-  particles: 60,
+  particles: 49,
   speed: 1.6,
   seed: 7,
   paused: false,
@@ -45,11 +45,11 @@ const state = {
   title: 'Inspiration',
   credit: "Tyler Hobbs's Flow Fields",
   // Field
-  scale: 2.2,
-  curl: 1.4,
-  drift: 0.25,
+  scale: 1.67,
+  curl: 4,
+  drift: 0.56,
   // Color: one value in each notation the color control accepts
-  palette: 'Rainbow' as keyof typeof PALETTES | 'Custom',
+  palette: 'Sunset' as keyof typeof PALETTES | 'Custom',
   from: 'oklch(0.72 0.26 350)',
   via: 0xffcc00,
   to: '#00e5ff',
@@ -57,8 +57,8 @@ const state = {
   cycle: 0.08,
   blend: 'glow' as Blend,
   // Trails
-  fade: 0.06,
-  width: 1.2,
+  fade: 0.115,
+  width: 1,
   dots: false,
   reseed() {
     state.seed = Math.floor(Math.random() * 1000);
@@ -70,7 +70,7 @@ const state = {
   },
   randomize() {
     state.scale = round(0.5 + Math.random() * 5);
-    state.curl = round(0.3 + Math.random() * 3);
+    state.curl = round(0.3 + Math.random() * 7);
     state.speed = round(0.5 + Math.random() * 3);
     state.mode = pick(['flow', 'orbit', 'vortex'] as const);
     state.palette = pick(Object.keys(PALETTES) as (keyof typeof PALETTES)[]);
@@ -91,7 +91,7 @@ checkbox(p, state, 'paused').listen(); // Space toggles it too
 
 const field = folder(p, 'Field');
 number(field, state, 'scale', { min: 0.2, max: 8, step: 0.01 });
-number(field, state, 'curl', { min: 0, max: 4, step: 0.01 });
+number(field, state, 'curl', { min: 0, max: 8, step: 0.01 });
 number(field, state, 'drift', { min: 0, max: 1, step: 0.01 });
 
 const look = folder(p, 'Color');
