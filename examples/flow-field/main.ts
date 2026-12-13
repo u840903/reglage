@@ -1,7 +1,7 @@
 // A full-screen flow field on the GPU: particles ride a moving vector field and leave
 // colored trails.
 // The panel drives every part of it, and uses every kind of control vippa has.
-import { color, oklch } from '../src/color.ts';
+import { color, oklch } from '../../src/color.ts';
 import {
   actions,
   button,
@@ -14,7 +14,7 @@ import {
   search,
   select,
   text,
-} from '../src/index.ts';
+} from '../../src/index.ts';
 import { FADE_FS, FULLSCREEN, PARTICLE_FS, PARTICLE_VS, UPDATE } from './shaders.ts';
 
 type Mode = 'flow' | 'orbit' | 'vortex';
@@ -131,7 +131,7 @@ button(go, state, 'randomize', { label: 'Randomize' });
 
 fps(p, { open: false });
 actions(p);
-persist(p, { key: 'vippa-demo' });
+persist(p, { key: 'vippa-flow-field' });
 syncCustom();
 
 // --- GPU setup -------------------------------------------------------------

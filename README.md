@@ -119,8 +119,8 @@ pnpm build
 pnpm size              # size budgets and tree-shaking fixtures
 pnpm check:boundaries
 pnpm check:pack        # installs the packed tarball into a scratch project
-pnpm e2e               # demo page test
-pnpm demo              # demo page on a local dev server
+pnpm e2e               # example page test
+pnpm examples          # examples on a local dev server
 ```
 
 CI runs the same checks on every push and pull request ([workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/ci.yml)). To release, bump `version` in package.json, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`); the [release workflow](https://github.com/u840903/vippa/blob/main/.github/workflows/release.yml) runs the checks and publishes to npm with provenance.

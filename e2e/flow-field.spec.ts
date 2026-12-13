@@ -4,8 +4,8 @@ type Demo = { particles: number; paused: boolean; credit: string; seed: number }
 const demo = (page: import('@playwright/test').Page): Promise<Demo> =>
   page.evaluate(() => (window as unknown as { demo: Demo }).demo);
 
-test('demo: slider, key isolation, text and reset all', async ({ page }) => {
-  await page.goto('/');
+test('flow field: slider, key isolation, text and reset all', async ({ page }) => {
+  await page.goto('/flow-field/');
 
   const particles = page.locator('[data-control=number] input[type=range]').first();
   await particles.focus();
@@ -26,15 +26,11 @@ test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   await credit.click();
   await credit.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1e9, 1e9));
   await credit.pressSequentially('!');
-  await expect
-    .poll(async () => (await demo(page)).credit)
-    .toBe("Tyler Hobbs's Flow Fields!");
+  await expect.poll(async () => (await demo(page)).credit).toBe("Tyler Hobbs's Flow Fields!");
 
   await page.getByRole('button', { name: 'Reset all' }).click();
   await expect.poll(async () => (await demo(page)).particles).toBe(60);
-  await expect
-    .poll(async () => (await demo(page)).credit)
-    .toBe("Tyler Hobbs's Flow Fields");
+  await expect.poll(async () => (await demo(page)).credit).toBe("Tyler Hobbs's Flow Fields");
 
   // Outside the panel, Space pauses.
   await page.locator('#stage').click();
