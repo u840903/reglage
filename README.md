@@ -39,7 +39,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 300), `open` and `search`. `folder(parent, title, { open? })` nests a collapsible group. Panels with 8 or more rows show a search field that filters controls by label and folder title (every word must match); `search: true` or `false` forces it on or off. Escape clears it. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `container`, `width` (px, default 260), `open` and `search`. `folder(parent, title, { open? })` nests a collapsible group. Panels with 8 or more rows show a search field that filters controls by label and folder title (every word must match); `search: true` or `false` forces it on or off. Escape clears it. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 

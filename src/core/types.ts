@@ -6,7 +6,7 @@ export interface PanelOptions {
   title?: string;
   /** Element to append the panel to. Default `document.body`, placed fixed top-right. */
   container?: HTMLElement;
-  /** Width in px; sets `--vippa-width` on the host. Default 300. */
+  /** Width in px; sets `--vippa-width` on the host. Default 260. */
   width?: number;
   /** Whether the panel starts open. Default true. */
   open?: boolean;
