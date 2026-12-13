@@ -42,8 +42,8 @@ const state = {
   mode: 'flow' as Mode,
   // Caption
   showCaption: true,
-  title: 'Experiment 001',
-  credit: 'Creator: Jan K. Griffioen-Järfalk',
+  title: 'Flow field',
+  credit: "Creator: Jan K. Griffioen-Järfalk\nAfter Tyler Hobbs's Flow Fields",
   // Field
   scale: 2.2,
   curl: 1.4,
