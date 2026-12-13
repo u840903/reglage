@@ -43,7 +43,7 @@ const state = {
   // Caption
   showCaption: true,
   title: 'Flow field',
-  credit: "Creator: Jan K. Griffioen-Järfalk\nAfter Tyler Hobbs's Flow Fields",
+  credit: "After Tyler Hobbs's Flow Fields",
   // Field
   scale: 2.2,
   curl: 1.4,
