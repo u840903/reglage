@@ -5,19 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>vippa demo</title>
     <style>
-      body { margin: 0; font: 14px system-ui, sans-serif; background: #111; color: #ddd; }
-      main { padding: 16px; }
-      canvas { display: block; background: #000; }
-      p { font-family: ui-monospace, monospace; word-break: break-all; max-width: 640px; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #05040a; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      kbd {
+        position: fixed; left: 16px; bottom: 16px; font: 11px/1.4 system-ui, sans-serif;
+        color: #fff8; letter-spacing: .02em; user-select: none;
+      }
     </style>
   </head>
   <body>
-    <main>
-      <canvas id="stage" width="480" height="320"></canvas>
-      <p id="readout"></p>
-      <p>Last page key: <span id="lastkey">none</span></p>
-      <input id="page-input" placeholder="page input (outside the panel)" />
-    </main>
+    <canvas id="stage"></canvas>
+    <kbd>Space pause · R reseed · B burst</kbd>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

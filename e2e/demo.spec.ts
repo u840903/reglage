@@ -1,25 +1,39 @@
 import { expect, test } from '@playwright/test';
 
+type Demo = { particles: number; paused: boolean; message: string; seed: number };
+const demo = (page: import('@playwright/test').Page): Promise<Demo> =>
+  page.evaluate(() => (window as unknown as { demo: Demo }).demo);
+
 test('demo: slider, key isolation, text and reset all', async ({ page }) => {
   await page.goto('/');
-  const readout = page.locator('#readout');
-  const lastKey = page.locator('#lastkey');
 
-  const speed = page.locator('[data-control=number] input[type=range]').first();
-  await speed.focus();
-  for (let i = 0; i < 10; i++) await speed.press('ArrowRight');
-  await expect(readout).toContainText('"speed":1.5');
+  const particles = page.locator('[data-control=number] input[type=range]').first();
+  await particles.focus();
+  for (let i = 0; i < 10; i++) await particles.press('ArrowRight');
+  await expect.poll(async () => (await demo(page)).particles).toBe(4000);
 
-  await expect(lastKey).toHaveText('none');
+  // Space and R are the demo's own shortcuts; typing them in the panel must not reach the page.
+  const seed = (await demo(page)).seed;
+  const search = page.locator('.rg-search input');
+  await search.click();
+  await search.pressSequentially(' r b');
+  expect((await demo(page)).paused).toBe(false);
+  expect((await demo(page)).seed).toBe(seed);
+  await search.fill('');
 
-  const label = page.locator('[data-control=text] input');
-  await label.click();
-  await label.press('End');
-  await label.pressSequentially('wasd');
-  await expect(lastKey).toHaveText('none');
-  await expect(readout).toContainText('"label":"vippawasd"');
+  await page.getByText('Message', { exact: true }).click();
+  const message = page.locator('[data-control=text] textarea');
+  await message.click();
+  await message.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1e9, 1e9));
+  await message.pressSequentially('!');
+  await expect.poll(async () => (await demo(page)).message).toBe('vippa\ntweak everything!');
 
   await page.getByRole('button', { name: 'Reset all' }).click();
-  await expect(readout).toContainText('"speed":1,');
-  await expect(readout).toContainText('"label":"vippa"');
+  await expect.poll(async () => (await demo(page)).particles).toBe(3000);
+  await expect.poll(async () => (await demo(page)).message).toBe('vippa\ntweak everything');
+
+  // Outside the panel, Space pauses.
+  await page.locator('#stage').click();
+  await page.keyboard.press(' ');
+  expect((await demo(page)).paused).toBe(true);
 });
