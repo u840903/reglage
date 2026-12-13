@@ -53,12 +53,12 @@ export function panel(options: PanelOptions = {}): Panel {
   if (!options.container) {
     // The host scrolls, not the panel, so the scrollbar sits in the host's right padding,
     // outside the panel. The scroll area starts and ends 16px from the window edges. A mask
-    // rounds its corners like the panel's (two crossed rectangles plus corner circles, all
-    // in the content box) and keeps the scrollbar strip, so rows scrolling past the pinned
+    // rounds its corners like the panel's (two crossed rectangles plus a circle in each
+    // corner, all in the content box) and keeps the scrollbar strip, so rows scrolling past the pinned
     // header or the bottom edge never show in the corners.
     const d = 'calc(2*var(--vippa-radius,12px))';
     const fill = 'linear-gradient(#000 0 0)';
-    host.style.cssText = `position:fixed;top:16px;right:6px;z-index:2147483000;box-sizing:border-box;max-height:calc(100vh - 32px);padding-right:10px;overflow:auto;scrollbar-width:thin;mask:${fill} 50%/calc(100% - ${d}) 100% no-repeat content-box,${fill} 50%/100% calc(100% - ${d}) no-repeat content-box,radial-gradient(closest-side,#000 97%,#0000) 0 0/${d} ${d} space content-box,${fill} 100% 0/10px 100% no-repeat border-box`;
+    host.style.cssText = `position:fixed;top:16px;right:6px;z-index:2147483000;box-sizing:border-box;max-height:calc(100vh - 32px);padding-right:10px;overflow:auto;scrollbar-width:thin;mask:${fill} 50%/calc(100% - ${d}) 100% no-repeat content-box,${fill} 50%/100% calc(100% - ${d}) no-repeat content-box,${['0 0', '100% 0', '0 100%', '100% 100%'].map((at) => `radial-gradient(closest-side,#000 97%,#0000) ${at}/${d} ${d} no-repeat content-box,`).join('')}${fill} 100% 0/10px 100% no-repeat border-box`;
   }
   if (options.width !== undefined) host.style.setProperty('--vippa-width', `${options.width}px`);
   const lw = options.labelWidth;
