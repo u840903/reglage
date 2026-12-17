@@ -8,7 +8,7 @@ test('flow field: slider, key isolation, text and reset all', async ({ page }) =
   // Few particles, so a machine without a GPU (like CI) keeps the page responsive.
   await page.goto('/flow-field/?particles=5000');
 
-  // Only Presets starts open.
+  // Only Scenes starts open.
   await page.getByText('General', { exact: true }).click();
   const particles = page.locator('[data-control=number] input[type=range]').first();
   await particles.focus();
