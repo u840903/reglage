@@ -25,7 +25,7 @@ import {
   number,
   panel,
   persist,
-  presets,
+  scenes,
   search,
   select,
   text,
@@ -73,7 +73,7 @@ const stopsOf = (name: PaletteName): { from: string; via: number; to: string } =
   const from = o ? `oklch(${o.l.toFixed(3)} ${o.c.toFixed(3)} ${(o.h ?? 0).toFixed(1)})` : first;
   return { from, via: Number.parseInt(mid.slice(1), 16), to: last };
 };
-/** Every Color value a palette sets, for presets. */
+/** Every Color value a palette sets, for scenes. */
 const paletteValues = (name: PaletteName): Record<string, unknown> => {
   const { from, via, to } = stopsOf(name);
   return {
@@ -186,7 +186,7 @@ palette.onChange(() => {
   applyPalette();
   p.refresh();
 });
-/** Whether the colors still are the palette's: reset and presets set them too. */
+/** Whether the colors still are the palette's: reset and scenes set them too. */
 const isPalette = (name: PaletteName): boolean => {
   const stops = stopsOf(name);
   const bg = BACKGROUNDS[name];
@@ -222,13 +222,23 @@ button(go, state, 'burst', { label: 'Center burst', shortcut: 'b' });
 button(go, state, 'reseed', { label: 'Reseed', shortcut: 'n' });
 button(go, state, 'shuffle', { label: 'Shuffle all', shortcut: 'r' });
 
-fps(p, { open: false, icon: icon(Gauge) });
+const canvas = document.querySelector('#stage') as HTMLCanvasElement;
+// preserveDrawingBuffer keeps last frame's picture, which the fade pass then dims into trails.
+const gl = canvas.getContext('webgl2', {
+  preserveDrawingBuffer: true,
+  alpha: false,
+  antialias: false,
+  premultipliedAlpha: true,
+}) as WebGL2RenderingContext;
+// With the context, the monitor times the GPU work too: the particle step as compute, the
+// drawing as render. The frame loop reports its CPU time with begin() and end().
+const monitor = fps(p, { open: false, icon: icon(Gauge), gl });
 persist(p, { key: 'vippa-flow-field' });
 // With a named palette, the colors are that palette's, whatever was saved.
 applyPalette();
 p.refresh();
-// Each preset sets the paths it names; paths only other presets name go back to their defaults.
-presets(
+// Each scene sets the paths it names; paths only other scenes name go back to their defaults.
+scenes(
   p,
   {
     'Neon contours': {
@@ -279,15 +289,7 @@ presets(
 );
 actions(p);
 
-// --- GPU setup -------------------------------------------------------------
-const canvas = document.querySelector('#stage') as HTMLCanvasElement;
-// preserveDrawingBuffer keeps last frame's picture, which the fade pass then dims into trails.
-const gl = canvas.getContext('webgl2', {
-  preserveDrawingBuffer: true,
-  alpha: false,
-  antialias: false,
-  premultipliedAlpha: true,
-}) as WebGL2RenderingContext;
+// --- GPU setup (the context is made above, for the monitor) ----------------
 if (!gl?.getExtension('EXT_color_buffer_float')) {
   document.body.textContent = 'This demo needs WebGL2 with float render targets.';
   throw new Error('WebGL2 float render targets unavailable');
@@ -468,6 +470,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   showCaption();
   if (state.paused) return;
+  monitor.begin();
   updatePalette();
   time += dt;
   offset = (((offset + state.cycle * dt) % 1) + 1) % 1;
@@ -475,62 +478,67 @@ function frame(now: number): void {
   const h = canvas.height;
 
   // 1. Step every particle into the other state texture.
-  gl.disable(gl.BLEND);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, write.fb);
-  gl.viewport(0, 0, SIDE, SIDE);
-  gl.useProgram(update);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, read.tex);
-  U.i('uState', 0);
-  U.f('uTime', time);
-  U.f('uDt', dt);
-  U.f('uSpeed', state.speed);
-  U.f('uDetail', state.detail);
-  U.f('uTwist', state.twist);
-  U.f('uMorph', state.morph);
-  U.f('uAspect', w / h);
-  U.i('uShape', SHAPES[state.shape]);
-  const rad = (state.heading * Math.PI) / 180;
-  // Screen y grows downward in the field, so "up" is negative y.
-  U.f('uWind', Math.cos(rad) * state.wind, -Math.sin(rad) * state.wind);
-  U.i('uReset', reset);
-  U.f('uPhase', ...phases);
-  U.v3('uVortex', vortices);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  monitor.gpu('compute', () => {
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, write.fb);
+    gl.viewport(0, 0, SIDE, SIDE);
+    gl.useProgram(update);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, read.tex);
+    U.i('uState', 0);
+    U.f('uTime', time);
+    U.f('uDt', dt);
+    U.f('uSpeed', state.speed);
+    U.f('uDetail', state.detail);
+    U.f('uTwist', state.twist);
+    U.f('uMorph', state.morph);
+    U.f('uAspect', w / h);
+    U.i('uShape', SHAPES[state.shape]);
+    const rad = (state.heading * Math.PI) / 180;
+    // Screen y grows downward in the field, so "up" is negative y.
+    U.f('uWind', Math.cos(rad) * state.wind, -Math.sin(rad) * state.wind);
+    U.i('uReset', reset);
+    U.f('uPhase', ...phases);
+    U.v3('uVortex', vortices);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  });
   reset = 0;
 
   // 2. Dim the picture toward the background, then draw each particle's step on top.
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, w, h);
-  gl.enable(gl.BLEND);
-  gl.blendEquation(gl.FUNC_ADD);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  background(state.fade);
+  monitor.gpu('render', () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    background(state.fade);
 
-  const [eq, src, dst] = BLENDS[state.blend];
-  gl.blendEquation(eq);
-  gl.blendFunc(src, dst);
-  gl.useProgram(draw);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, read.tex);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, write.tex);
-  gl.activeTexture(gl.TEXTURE2);
-  gl.bindTexture(gl.TEXTURE_2D, paletteTex);
-  D.i('uPrev', 0);
-  D.i('uCur', 1);
-  D.i('uPalette', 2);
-  D.i('uSide', SIDE);
-  D.i('uDots', state.dots ? 1 : 0);
-  D.f('uRes', w, h);
-  D.f('uWidth', Math.max(1, state.width * dpr()));
-  D.f('uOffset', offset);
-  const count = Math.min(state.particles, MAX);
-  // More particles overlap more, so each one is dimmer: the picture keeps the same brightness.
-  D.f('uGain', Math.min(1, 5000 / count) ** 0.6);
-  gl.drawArrays(gl.TRIANGLES, 0, count * 6);
+    const [eq, src, dst] = BLENDS[state.blend];
+    gl.blendEquation(eq);
+    gl.blendFunc(src, dst);
+    gl.useProgram(draw);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, read.tex);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, write.tex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, paletteTex);
+    D.i('uPrev', 0);
+    D.i('uCur', 1);
+    D.i('uPalette', 2);
+    D.i('uSide', SIDE);
+    D.i('uDots', state.dots ? 1 : 0);
+    D.f('uRes', w, h);
+    D.f('uWidth', Math.max(1, state.width * dpr()));
+    D.f('uOffset', offset);
+    const count = Math.min(state.particles, MAX);
+    // More particles overlap more, so each one is dimmer: the picture keeps the same brightness.
+    D.f('uGain', Math.min(1, 5000 / count) ** 0.6);
+    gl.drawArrays(gl.TRIANGLES, 0, count * 6);
+  });
 
   [read, write] = [write, read];
+  monitor.end();
 }
 
 // --- Space pauses. vippa keeps typing inside the panel from reaching this. --

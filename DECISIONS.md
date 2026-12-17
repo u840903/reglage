@@ -290,3 +290,17 @@ entries first.
 - **Choice:** Yes: the area is an OKHSV square (saturation by value at one hue), from culori's `modeOkhsv`. The sliders stay OKLCH. This adds about 1.1 kB, so the color budget rises from 12,800 to 13,824 bytes gzip. Apps that don't use `color()` pay nothing.
 - **Source:** owner approved switching to OKHSV and raising the budget to about 13,800 bytes.
 - **Trade-off:** the square covers sRGB only. Display P3 colors can still be typed and are kept, but can't be picked in the area.
+
+## D42: Extras budget raised to 3,456 bytes for frame timings in `fps()`
+
+- **Question:** `fps()` now measures CPU and GPU time per frame and was redesigned around the display's frame budget (a graph of work per frame against a budget line, in the warning color above it; an FPS bar marked with min, average and max; CPU, GPU and memory bars). That took `fps` and state from 1,711 to 3,336 bytes gzip over `panel-number`, past the 2,048 budget. Raise it, trim the feature, or move the timings to their own entry point?
+- **Choice:** raise the extras budget (`fps` and state) from 2,048 to 3,456 bytes gzip: first to 3,072, then to 3,328 when the FPS bar went 28 bytes over, then to 3,456 when the review fixes before 0.5.0 (a display rate a slow app can't lower, taken from the frames that came on time) went 8 bytes over. Apps that don't use `fps()` pay nothing.
+- **Source:** owner, each time, after the options (trim the feature, a separate entry point) were laid out on the `fps-timings` branch.
+- **Trade-off:** apps that use `fps()` only for its rate now carry the timing code too.
+
+## D43: The `fps()` section is titled "Performance" by default
+
+- **Question:** With timings reported, the section's graph shows work per frame against the frame budget, so a sketch running at full rate draws a low line. Under the title "FPS", where high reads as good, that looked backwards. Rename the section, or make the graph show frame rate?
+- **Choice:** the default title becomes "Performance"; the graph keeps showing work time, where the gap below the budget line is the headroom. The function stays `fps()`, and `label` still sets any title, such as "FPS".
+- **Source:** owner, choosing between the two.
+- **Trade-off:** apps that relied on the default title "FPS" now show "Performance" unless they pass `label`, and `search` finds the section by "perf", no longer by "fps".

@@ -22,10 +22,12 @@ try {
     deviceScaleFactor: 2,
     colorScheme: 'dark',
   });
-  await page.goto(new URL('flow-field/', url).href);
+  // Software WebGL (no GPU here or on CI) keeps the frame rate with this many particles, so the
+  // Performance section shows a page that keeps up.
+  await page.goto(new URL('flow-field/?particles=20000', url).href);
   await page.locator('[data-vippa]').waitFor();
-  // Only Presets starts open; open two more sections so the picture shows sliders too.
-  for (const name of ['General', 'Field']) {
+  // Only Scenes starts open; open General for its sliders and Performance for the frame monitor.
+  for (const name of ['General', 'Performance']) {
     await page.locator('summary', { hasText: name }).first().click();
   }
   // Let the particles draw trails for a few seconds, so the picture isn't empty.

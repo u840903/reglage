@@ -104,7 +104,7 @@ for (const word of ['oklab', 'lrgb']) {
 }
 
 const extrasCost = get('extras').gzip - get('panel-number').gzip;
-console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 2048)`);
+console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 3456)`);
 console.log(
   `actions cost over panel-number: ${get('actions').gzip - get('panel-number').gzip} B gzip (no budget)`,
 );
@@ -116,7 +116,7 @@ console.log(`sequence core: ${get('sequence').gzip - get('empty').gzip} B gzip (
 console.log(
   `transport: ${get('transport').gzip - get('sequence-panel').gzip} B gzip (guideline 1536)`,
 );
-if (extrasCost > 2048) failures.push(`fps and state add ${extrasCost} B gzip, budget 2048`);
+if (extrasCost > 3456) failures.push(`fps and state add ${extrasCost} B gzip, budget 3456`);
 const BASIC_BUDGET = 7168;
 if (get('basic').gzip > BASIC_BUDGET)
   failures.push(`basic is ${get('basic').gzip} B gzip, budget ${BASIC_BUDGET}`);
