@@ -176,7 +176,22 @@ An icon there is a list of `[tag, attributes]` pairs in a 24×24 box, drawn with
 
 ### Frame rate
 
-`fps(parent, { label?, open?, icon? })` adds its own collapsible section (titled "FPS" by default) showing the current frame rate and the average, lowest and highest rate of the last 30 seconds, above a full-width graph of that period. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+`fps(parent, { label?, open?, icon?, gl? })` adds its own collapsible section (titled "Performance" by default). It shows a graph against the display's frame budget (dashed; 8.33 ms at 120 Hz), drawn in the warning color where it goes above, over an FPS bar: the current rate, where a full bar is the display's rate, with lines at the lowest, average and highest rate of the last 30 seconds (the bar's tooltip gives them). The rate turns the warning color while frames are being dropped. In Chromium-based browsers a MEM bar shows the JavaScript heap: used, against what the browser has reserved, so it drops at each garbage collection (its tooltip gives the limit). Other browsers don't report it, and GPU memory (textures, buffers) isn't readable from WebGL. Until your app reports timings, the graph shows the slowest gap between frames, which sits on the budget line while frames come on time. It counts the browser's animation frames. If your app renders only some frames, call `tick()` on the returned monitor once per rendered frame, and it counts those instead.
+
+To see where a frame's time goes, report it to the monitor. The graph then shows the work per frame, the slower of CPU and GPU time, since the two run side by side; how far it stays below the budget line is your headroom. Bars show the CPU and GPU time per frame as a share of the budget, and the GPU bar's tooltip splits it into compute and render.
+
+```js
+const monitor = fps(p, { gl }); // gl: your WebGL2 context, for GPU timing
+function frame() {
+  monitor.begin(); // CPU time, until end()
+  monitor.gpu('compute', () => simulate()); // GPU time, split into compute…
+  monitor.gpu('render', () => draw()); // …and render
+  monitor.end();
+  requestAnimationFrame(frame);
+}
+```
+
+GPU timing needs the `EXT_disjoint_timer_query_webgl2` extension; without it, or without `gl`, `gpu()` only runs the work. Results arrive a few frames late and are dropped when the GPU reports a disjoint event. A GPU timer gives elapsed time, not cost: a GPU that slows its clock when lightly loaded reports longer times, and one that overlaps a frame with the next (Apple's do) can report more time than a frame lasts. So what the monitor shows is capped by the time between frames, and the GPU bar's tooltip gives the timer's own values. CPU time covers only the work between `begin()` and `end()`, not the browser's own compositing.
 
 ### Colors
 

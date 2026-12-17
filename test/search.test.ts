@@ -77,7 +77,7 @@ describe('search', () => {
     await flush();
     await type(p, 'avg');
     expect(q(p.root, '.rg-empty').hidden).toBe(false);
-    await retype(p, 'fps');
+    await retype(p, 'perf');
     expect(q(p.root, '[data-control=fps]').hidden).toBe(false);
   });
 
