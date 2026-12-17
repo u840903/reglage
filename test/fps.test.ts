@@ -83,9 +83,9 @@ describe('fps', () => {
     const m = fps(p);
     expect(q(m.element, 'summary').textContent).toBe('Performance');
     expect(timeOf(m.element, 'FPS')).toBe('–');
-    await wait(1200);
-    await frames(2);
-    expect(timeOf(m.element, 'FPS')).toMatch(/^\d+ fps$/);
+    // A loaded machine can start late; wait for the first windows rather than a fixed time.
+    await expect.poll(() => timeOf(m.element, 'FPS'), { timeout: 5000 }).toMatch(/^\d+ fps$/);
+    await wait(600);
     expect(Number.parseInt(timeOf(m.element, 'FPS'), 10)).toBeGreaterThan(0);
     const line = barOf(m.element, 'FPS');
     expect(line.title).toMatch(/^min \d+ · avg \d+ · max \d+$/);
