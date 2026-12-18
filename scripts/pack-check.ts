@@ -37,11 +37,15 @@ const core = await import('vippa');
 const color = await import('vippa/color');
 const icons = await import('vippa/icon');
 const seq = await import('vippa/sequence');
+const sound = await import('vippa/audio');
 for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'note', 'presets', 'scenes', 'isFromPanel']) {
   assert.equal(typeof core[name], 'function', name + ' is a function');
 }
-for (const name of ['sequence', 'fromObject', 'fromPanel', 'transport']) {
+for (const name of ['sequence', 'fromObject', 'fromPanel', 'transport', 'states', 'stateButtons']) {
   assert.equal(typeof seq[name], 'function', name + ' is a function');
+}
+for (const name of ['audio', 'playlist', 'fileSource', 'loadAudio']) {
+  assert.equal(typeof sound[name], 'function', name + ' is a function');
 }
 assert.equal(typeof color.color, 'function', 'color is a function');
 assert.equal(typeof icons.icon, 'function', 'icon is a function');
@@ -58,8 +62,11 @@ console.log('node import: ok');
 import { color, oklch } from 'vippa/color';
 import { icon } from 'vippa/icon';
 import { fromObject, sequence } from 'vippa/sequence';
+import { audio, fileSource, loadAudio, type AudioFrame } from 'vippa/audio';
 
 number(panel(), { a: 1 }, 'a');
+const frame: AudioFrame | null = audio(panel(), fileSource('a.mp3')).frame();
+void loadAudio(fileSource(new ArrayBuffer(0))).then((track) => track.at(0).bass + (frame?.level ?? 0));
 sequence(fromObject({ a: 0 }), { seconds: 1, keyframes: [{ at: 1, values: { a: 1 } }] });
 folder(panel(), 'F', { icon: icon([['circle', { cx: 12, cy: 12, r: 10 }]]) });
 color(panel(), { c: '#fff' }, 'c', { spaces: [oklch] });

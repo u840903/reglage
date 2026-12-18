@@ -1,9 +1,11 @@
+import { report } from '../core/control.js';
 import type {
   Binding,
   Effect,
   Fade,
   Generator,
   Get,
+  Report,
   SequenceDef,
   Trigger,
   Values,
@@ -20,14 +22,84 @@ export function rngOf(state: number): () => number {
   };
 }
 
+const CHANNELS = ['r', 'g', 'b', 'a'];
+
 /** Whether two values are the same: `Object.is`, or channel by channel for colour objects. */
 export function same(a: unknown, b: unknown): boolean {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     const x = a as Record<string, unknown>;
     const y = b as Record<string, unknown>;
-    return ['r', 'g', 'b', 'a'].every((c) => Object.is(x[c], y[c]));
+    for (const c of CHANNELS) if (!Object.is(x[c], y[c])) return false;
+    return true;
   }
   return Object.is(a, b);
+}
+
+// Shared and frozen: the common frame starts and changes nothing.
+export const NONE = Object.freeze([]) as unknown as never[];
+
+/** The report of a restore that changed the cut or non-number keys `changed`. */
+export const restored = (changed: string[] = NONE): Report => ({
+  changed,
+  started: NONE,
+  active: NONE,
+  seek: true,
+});
+
+/** The items of `list`, sorted by `at`, in `(t0, t1]`, or `[t0, t1]` with `inclusive`. */
+function slice<T extends { at: number }>(list: T[], t0: number, t1: number, inclusive: boolean) {
+  let out: T[] = NONE;
+  for (const x of list) {
+    if (x.at > t1) break;
+    if (x.at > t0 || (inclusive && x.at === t0)) {
+      if (out === NONE) out = [];
+      out.push(x);
+    }
+  }
+  return out;
+}
+
+/**
+ * Lays the keys of `values` outside `known` (an effect's own) into `out`, tracked in `effectKeys`;
+ * those of the last frame that are gone get their rest values and leave `effectKeys`.
+ */
+export function carry(
+  values: Values,
+  known: ReadonlySet<string>,
+  effectKeys: Set<string>,
+  rest: Values,
+  out: Values = values,
+): void {
+  for (const key of effectKeys) {
+    if (!Object.hasOwn(values, key)) {
+      out[key] = rest[key];
+      effectKeys.delete(key);
+    }
+  }
+  for (const key in values) {
+    if (!known.has(key)) {
+      out[key] = values[key];
+      effectKeys.add(key);
+    }
+  }
+}
+
+/** Puts `rest` back and releases the binding; reports the cut or non-number `keys` it changed. */
+export function restoreRest(
+  binding: Binding,
+  rest: Values,
+  keys: Iterable<string>,
+  cut: ReadonlySet<string>,
+): Report {
+  const changed: string[] = [];
+  for (const key of keys) {
+    if ((cut.has(key) || typeof rest[key] !== 'number') && !same(binding.read(key), rest[key])) {
+      changed.push(key);
+    }
+  }
+  binding.restore(rest);
+  binding.release();
+  return restored(changed);
 }
 
 interface Segment {
@@ -48,21 +120,19 @@ export interface Compiled {
   /** Triggers, sorted by time. */
   readonly triggers: Trigger[];
   /** Every key the value track names. */
-  readonly keys: string[];
+  readonly keys: ReadonlySet<string>;
   /** Keys that cut. */
   readonly cut: Set<string>;
   /** The value track at `t`. */
   track(t: number): Values;
   /** The value track with the winning effect laid over it, and the active effects. */
   at(t: number, effectsOn: boolean): { values: Values; active: Effect[] };
-  /** Effects and triggers starting in `(t0, t1]`, or `[t0, t1]` with `inclusiveStart`. */
-  between(
-    t0: number,
-    t1: number,
-    inclusiveStart?: boolean,
-  ): { effects: Effect[]; triggers: Trigger[] };
-  /** A fresh random generator for `trigger`, the same on every firing. */
-  rng(trigger: Trigger): () => number;
+  /**
+   * Runs the triggers starting in `(from, t]` (`[from, t]` with `inclusive`), or with `wrap` in
+   * the rest of the loop and then `[0, t]`, and returns the effects starting there. A trigger's
+   * throw is reported, not raised.
+   */
+  advance(from: number, t: number, wrap: boolean, inclusive: boolean): Effect[];
 }
 
 const isFn = (x: unknown): boolean => typeof x === 'function';
@@ -142,7 +212,7 @@ export function compile(def: SequenceDef, rest: Values, binding: Binding): Compi
       segs.push({ T: kf.at, s, v, from, ease: kf.ease });
     }
   }
-  const keys = [...segments.keys()];
+  const keys = new Set(segments.keys());
 
   const track = (t: number): Values => {
     const out: Values = {};
@@ -187,9 +257,6 @@ export function compile(def: SequenceDef, rest: Values, binding: Binding): Compi
   for (const [i, item] of (def.effects ?? []).entries()) classify(item, i, false);
   effects.sort((a, b) => a.at - b.at);
   triggers.sort((a, b) => a.at - b.at);
-  const seeds = new Map(
-    triggers.map((tr, i) => [tr, (seed * 7919 + 17 + (i + 1) * 2654435761) >>> 0]),
-  );
 
   const at = (t: number, effectsOn: boolean): { values: Values; active: Effect[] } => {
     const values = track(t);
@@ -224,14 +291,17 @@ export function compile(def: SequenceDef, rest: Values, binding: Binding): Compi
     return { values, active };
   };
 
-  const between = (
-    t0: number,
-    t1: number,
-    inclusiveStart = false,
-  ): { effects: Effect[]; triggers: Trigger[] } => {
-    const inside = (x: { at: number }): boolean =>
-      (x.at > t0 || (inclusiveStart && x.at === t0)) && x.at <= t1;
-    return { effects: effects.filter(inside), triggers: triggers.filter(inside) };
+  /** Runs the triggers in `(t0, t1]` (or `[t0, t1]`) at `t`; returns the effects there. */
+  const span = (t0: number, t1: number, inclusive: boolean, t: number): Effect[] => {
+    for (const trigger of slice(triggers, t0, t1, inclusive)) {
+      try {
+        const i = triggers.indexOf(trigger) + 1;
+        trigger.run({ t, rng: rngOf((seed * 7919 + 17 + i * 2654435761) >>> 0) });
+      } catch (error) {
+        report(error);
+      }
+    }
+    return slice(effects, t0, t1, inclusive);
   };
 
   return {
@@ -243,7 +313,9 @@ export function compile(def: SequenceDef, rest: Values, binding: Binding): Compi
     cut,
     track,
     at,
-    between,
-    rng: (trigger) => rngOf(seeds.get(trigger) ?? 0),
+    advance: (from, t, wrap, inclusive) =>
+      wrap
+        ? span(from, seconds, false, t).concat(span(0, t, true, t))
+        : span(from, t, inclusive, t),
   };
 }

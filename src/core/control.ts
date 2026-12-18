@@ -37,7 +37,7 @@ export function report(error: unknown): void {
   console.error('[vippa]', error);
 }
 
-function fire<V>(callbacks: Set<(value: V) => void>, value: V): void {
+export function fire<V>(callbacks: Set<(value: V) => void>, value: V): void {
   for (const cb of [...callbacks]) {
     try {
       cb(value);

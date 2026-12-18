@@ -48,6 +48,10 @@
       "types": "./dist/sequence.d.ts",
       "default": "./dist/sequence.js"
     },
+    "./audio": {
+      "types": "./dist/audio.d.ts",
+      "default": "./dist/audio.js"
+    },
     "./package.json": "./package.json"
   },
   "packageManager": "pnpm@12.29.0",

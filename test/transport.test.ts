@@ -177,3 +177,60 @@ describe('transport (G8)', () => {
     expect(obj).toEqual({ v: 0, g: 0 });
   });
 });
+
+describe('transport with several sequences', () => {
+  function several() {
+    const p = makePanel();
+    const obj = { v: 0, w: 0 };
+    number(p, obj, 'v', { min: 0, max: 10 });
+    number(p, obj, 'w', { min: 0, max: 10 });
+    const bind = fromPanel(p, obj);
+    const one = sequence(bind, { seconds: 2, keyframes: [{ at: 0, values: { v: 5 } }] });
+    const two = sequence(bind, { seconds: 4, keyframes: [{ at: 0, values: { w: 7 } }] });
+    const tr = transport(p, { One: one, Two: two });
+    const choice = q<HTMLSelectElement>(tr.element, 'select[aria-label=Sequence]');
+    const range = q<HTMLInputElement>(tr.element, 'input[type=range]');
+    return { p, obj, one, two, tr, choice, range };
+  }
+
+  test('a drop-down lists them; the first plays', () => {
+    const { tr, choice, range } = several();
+    expect([...choice.options].map((o) => o.text)).toEqual(['One', 'Two']);
+    expect(tr.name).toBe('One');
+    expect(range.max).toBe('2');
+  });
+
+  test('switching stops, restores the one before, and starts the next at 0', () => {
+    const { obj, one, two, tr, choice, range } = several();
+    tr.seek(1);
+    expect(obj.v).toBe(5);
+    expect(one.engaged).toBe(true);
+    choice.value = 'Two';
+    choice.dispatchEvent(new Event('change'));
+    expect(tr.name).toBe('Two');
+    expect(one.engaged).toBe(false);
+    expect(obj.v).toBe(0);
+    expect(tr.time).toBe(0);
+    expect(range.max).toBe('4');
+    tr.seek(2);
+    expect(obj.w).toBe(7);
+    expect(two.engaged).toBe(true);
+    tr.select('One');
+    expect(obj.w).toBe(0);
+    expect(choice.value).toBe('One');
+    expect(() => tr.select('Three')).toThrow('no sequence');
+  });
+
+  test('one sequence, by name or not, shows no drop-down', () => {
+    const p = makePanel();
+    const obj = { v: 0 };
+    number(p, obj, 'v', { min: 0, max: 1 });
+    const only = sequence(fromPanel(p, obj), {
+      seconds: 1,
+      keyframes: [{ at: 0, values: { v: 1 } }],
+    });
+    const tr = transport(p, { Only: only });
+    expect(tr.element.querySelector('select')).toBeNull();
+    expect(tr.name).toBe('Only');
+  });
+});

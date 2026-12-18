@@ -157,10 +157,57 @@ export interface Transport {
   readonly playing: boolean;
   /** Seconds from the start. */
   readonly time: number;
+  /** The sequence playing, when the transport has several by name. */
+  readonly name: string | undefined;
+  /** Switches to another of its sequences, by name: stops, restores the one before, and starts at 0. */
+  select(name: string): void;
   play(): void;
   pause(): void;
   /** Pauses and seeks to `t`. */
   seek(t: number): void;
   /** Stops playback, restores the values, and removes the section. */
+  dispose(): void;
+}
+
+/** A state: a sequence that loops while the state lasts, or plays once and hands over. */
+export interface StateDef<N extends string = string> extends SequenceDef {
+  /** Repeat while the state lasts. */
+  loop?: boolean;
+  /** Seconds a switch into this state fades over. Default the states' `fade`. */
+  enter?: number;
+  /** The state to go to when this one ends (unless it loops). Without it, the last frame holds. */
+  next?: N;
+}
+
+export interface StatesOptions<N extends string = string> {
+  /** The state to start in. Default the first. */
+  initial?: N;
+  /** Seconds a switch fades over. Default 0.6. */
+  fade?: number;
+}
+
+/** Named sequences, switched by name; see `states()`. */
+export interface States<N extends string = string> {
+  readonly names: readonly N[];
+  readonly current: N;
+  /** True from the first `update` until `restore()`. */
+  readonly engaged: boolean;
+  /**
+   * Switches to `name`, fading from the values shown at the next `update` (over `fade`, the
+   * state's `enter`, or the states' `fade`). With `at`, the state starts that many seconds into
+   * its own time, as when scrubbing a timeline: triggers and effects before then don't fire.
+   */
+  go(name: N, options?: { fade?: number; at?: number }): void;
+  /** Writes the values for the wall-clock time `now`, in seconds; fires triggers and effects. */
+  update(now: number): Report;
+  /** Puts back the values from before the states engaged. */
+  restore(): Report;
+  /** Calls `cb` on every switch, including a `next`. Returns an unsubscribe. */
+  onChange(cb: (name: N, previous: N) => void): () => void;
+}
+
+/** The section that `stateButtons()` adds. */
+export interface StateButtons {
+  readonly element: HTMLDetailsElement;
   dispose(): void;
 }

@@ -41,7 +41,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `icon` (see [Icons](#icons)), `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open?, icon? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `icon` (see [Icons](#icons)), `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open?, icon?, header? })` nests a collapsible group; with `header: false` it has no title bar and is always open, its controls in the same inset as an open folder's. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -154,6 +154,67 @@ for (let i = 0; i < warmup; i++) step(); // what is at 0 s has fired once
 for (let i = 0; i <= 30 * 60; i++) record(player.apply(i / 60)); // apply(0) again fires nothing
 player.restore();
 ```
+
+### Music
+
+`vippa/audio` plays music in a panel section and tells your piece what the music is doing, frame by frame:
+
+```ts
+import { audio, fileSource, playlist } from 'vippa/audio';
+
+const music = audio(p, fileSource('track.mp3'), { label: 'Music' });
+function frame() {
+  const a = music.frame(); // null until the track loads
+  if (a) draw(a.level, a.bass, a.mid, a.treble, a.onsets, a.state);
+  requestAnimationFrame(frame);
+}
+```
+
+- **What a frame holds.** `level` (loudness), `bass` (20–250 Hz), `mid` (250–2,000 Hz) and `treble` (2,000–16,000 Hz), each 0–1 against the music's own range (silence left out, so 0 is the quiet end of the music and 1 the loud end) and smoothed; `onsets`, the hits and note starts since the previous `frame()` call while playing (each `{ t, strength }`); `state`, the source's own state, if it has one; and `t`, the music's time.
+- **Analysed once.** All of it is worked out when the track loads, from the whole track, not from what is playing. A paused, scrubbed or rendered frame gets the same numbers as a playing one at the same time.
+- **`audio(panel, source, options?)`.** Play and Pause, a scrub bar, the time, volume, Load (or drop a file on the section), meters for bass, mid and treble, and the track's name. Pass `tracks` (a name-to-source record) for a drop-down of tracks to choose from: with no source given, the first loads; each loads when chosen; a loaded file joins the list. It loops unless `loop: false`. The audio starts on the first Play, since browsers need a click before sound.
+- **`playlist(panel, tracks, options?)`.** A music app's player for `tracks`: the track's name and place, a scrub bar with elapsed and remaining time, Previous, Play/Pause and Next, and the tracks as a list. Picking a track (a row, Previous, Next) plays it; a track that ends stops there, without moving on (`loop: true` loops it instead). Previous goes back to the start of the track after 2 s, otherwise to the one before. Its styles ship only with `playlist`.
+- **Scenes.** In either, a track can be a scene, `{ source, before, after }`: seconds before and after its audio on the player's timeline, for what an app shows around it. The scrub bar, the times and Play cover the whole scene; `time` is then below 0 in the before and past the duration in the after (`before` and `after` give the margins), and `frame()` reads silence there.
+- **Options for both.** `label` (default "Music"), `open`, `icon`, `volume` (0–1), and `header: false` for a player with no title bar, open in the same inset as a section's, to stand on its own at the top of a panel.
+- **Events.** `music.on(event, listener)` returns a function that stops listening. `'load'` gives the track that just loaded, `'play'` and `'pause'` give nothing, `'seek'` gives the time jumped to (by `seek()`, scrubbing, Previous, a track loading, picked or skipped, which starts at its timeline's start, or Play from the end, which starts over; a loop wrapping isn't a seek), and `'end'` says the timeline reached its end and stopped (in place of `'pause'`; never while looping). A listener that throws is reported to the console.
+- **Microphone.** `audio()` only: pass `mic: true` for a Mic button, or call `listen()` (or `listen(stream)` for any MediaStream): the section then analyses live input in place of the track, and `frame()` gives its loudness, bands and onsets as they arrive, with no `state`. Live input has no known range, so 0–1 follows the input's own loud end and reads 0 below −70 dB. The input is analysed, not played. Play, or Mic again, stops listening.
+- **Sources.** `fileSource(url | Blob | ArrayBuffer)` decodes anything the browser decodes (mp3, wav, ogg, …). A source is any `{ load(context) }` that resolves to `{ buffer, state?, name? }`, so a sound-chip emulator can render a whole tune and record the chip's registers for `state(t)`. Use `fromFile` to pick a source for files that are loaded or dropped, such as `.sid` files.
+- **Renders.** `loadAudio(source)` loads and analyses a track without a panel: step `track.at(i / fps)` and `track.state(i / fps)` per frame, take the onsets in each frame's span from `track.onsets`, and write `track.buffer` as the video's audio track.
+- **With a sequence.** The player doesn't drive a sequence itself; follow it from the events and `time`:
+
+```ts
+const music = playlist(p, tracks);
+music.on('seek', (t) => player.seek(Math.max(0, t))); // scrubbing, picking a track
+music.on('end', () => player.restore()); // back to the values at rest
+function frame() {
+  if (music.playing) player.apply(Math.max(0, music.time));
+  requestAnimationFrame(frame);
+}
+```
+
+To play several sequences from one section, pass them by name: `transport(p, { Intro: intro, Loop: loop })` shows a drop-down that picks which one plays, and switching stops and restores the one before. `select(name)` switches from code, and `name` says which is chosen.
+
+#### States
+
+`states()` holds named sequences, one per state, and switches between them by name, for a look that changes with what an app is doing (an AI agent idling, thinking, speaking):
+
+```ts
+import { fromObject, stateButtons, states } from 'vippa/sequence';
+
+const agent = states(fromObject(look), {
+  idle:     { seconds: 6,   loop: true,  keyframes: [{ at: 0, values: { glow: 0.4 } }] },
+  wake:     { seconds: 1.2, next: 'idle', keyframes: [{ at: 0.4, fade: 0.4, values: { glow: 1 } }] },
+  thinking: { seconds: 2.5, loop: true,  keyframes: [{ at: 0, values: { spin: 1 } }] },
+}, { fade: 0.6 });
+stateButtons(p, agent); // a section with a button per state
+agent.go('thinking');
+function frame(now) { agent.update(now / 1000); /* draw with look */ }
+```
+
+- **A state** is a sequence definition plus `loop` (repeat while the state lasts) or `next` (the state to go to when it ends; without either, the last frame holds), and optionally `enter`, the seconds a switch into it fades over (a sharp state, such as an error, wants a short one).
+- **`update(now)`** writes the values for the wall-clock time in seconds, from the app's frame loop. **`go(name)`** switches: from the values shown at the next `update`, numbers fade into the new state over `fade` seconds (default 0.6), and other values switch halfway, so a switch mid-fade never snaps. Keys a state doesn't name go back to their rest values. `go(name, { at })` starts the state `at` seconds into its own time, without firing what comes before that point: for scrubbing a timeline that drives the states.
+- **One engagement** covers all the states: Reset stops them, `restore()` puts the rest values back. Bound to a panel, running states keep `persist` from saving; bind them to an object of their own (`fromObject`) and combine it with the panel's settings to keep the panel free.
+- **`stateButtons(panel, states)`** adds a section with a button per state, the current one pressed. `onChange(cb)` reports every switch, including a `next`.
 
 ### Search
 

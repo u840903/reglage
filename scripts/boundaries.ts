@@ -34,7 +34,7 @@ for (const file of files(path.join(src, 'core'))) {
   }
 }
 
-for (const entry of ['index.ts', 'color.ts', 'icon.ts', 'sequence.ts']) {
+for (const entry of ['index.ts', 'color.ts', 'icon.ts', 'sequence.ts', 'audio.ts']) {
   const file = path.join(src, entry);
   const code = readFileSync(file, 'utf8');
   const withoutBlockComments = code.replace(/\/\*[\s\S]*?\*\//g, '');

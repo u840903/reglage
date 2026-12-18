@@ -18,6 +18,8 @@ const MARKERS = [
   'note',
   'scenes',
   'transport',
+  'audio',
+  'playlist',
 ];
 
 interface Measure {
@@ -69,6 +71,9 @@ const names = [
   'sequence',
   'sequence-panel',
   'transport',
+  'audio',
+  'audio-panel',
+  'playlist-panel',
 ];
 const results = new Map<string, Measure>();
 for (const name of names) results.set(name, await measure(name));
@@ -97,6 +102,13 @@ for (const word of ['oklab', 'lrgb']) {
   if (pn.includes(word)) failures.push(`panel-number contains culori code (${word})`);
 }
 if (pn.includes('which nothing has')) failures.push('panel-number contains the sequence');
+if (pn.includes('decodeAudioData')) failures.push('panel-number contains the audio code');
+// audio() and playlist() each carry only their own elements and styles
+const ap = get('audio-panel').code;
+const pp = get('playlist-panel').code;
+if (ap.includes('/*rg:playlist*/')) failures.push('audio-panel contains the playlist');
+if (pp.includes('/*rg:audio*/')) failures.push('playlist-panel contains the audio section');
+if (pp.includes('getUserMedia')) failures.push('playlist-panel contains the microphone');
 for (const word of ['oklab', 'lrgb']) {
   if (get('sequence').code.includes(word)) {
     failures.push(`sequence contains culori code (${word})`);
@@ -115,6 +127,14 @@ console.log(
 console.log(`sequence core: ${get('sequence').gzip - get('empty').gzip} B gzip (guideline 2048)`);
 console.log(
   `transport: ${get('transport').gzip - get('sequence-panel').gzip} B gzip (guideline 1536)`,
+);
+const audioCore = get('audio').gzip - get('empty').gzip;
+console.log(`audio core: ${audioCore} B gzip (guideline 2048)`);
+console.log(
+  `music section: ${get('audio-panel').gzip - get('panel-number').gzip - audioCore} B gzip (guideline 2048)`,
+);
+console.log(
+  `playlist: ${get('playlist-panel').gzip - get('panel-number').gzip - audioCore} B gzip (guideline 3072)`,
 );
 if (extrasCost > 3456) failures.push(`fps and state add ${extrasCost} B gzip, budget 3456`);
 const BASIC_BUDGET = 7168;

@@ -285,6 +285,45 @@ describe('fps', () => {
     expect(barOf(m.element, 'CPU').hidden).toBe(true);
   });
 
+  test('reads the disjoint flag only once a GPU answer is ready', async () => {
+    const gl = fakeGl({ compute: 0, render: 1e6 });
+    let reads = 0;
+    gl.getParameter = () => {
+      reads += 1;
+      return false;
+    };
+    const answer = gl.getQueryParameter;
+    let ready = false;
+    gl.getQueryParameter = (query, name) =>
+      name === gl.QUERY_RESULT_AVAILABLE && !ready ? false : answer(query, name);
+    const p = makePanel();
+    const m = fps(p, { gl: gl as unknown as WebGL2RenderingContext });
+    m.gpu('render', () => {});
+    await frames(3);
+    expect(reads).toBe(0);
+    ready = true;
+    await frames(2);
+    expect(reads).toBe(1);
+    m.dispose();
+  });
+
+  test('timing every frame writes hidden only when it changes', async () => {
+    const p = makePanel();
+    const m = fps(p);
+    m.begin();
+    m.end();
+    const writes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => writes.push(...records));
+    observer.observe(m.element, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+    await everyFrame(() => {
+      m.begin();
+      m.end();
+    }, 300);
+    observer.disconnect();
+    expect(writes).toHaveLength(0);
+    m.dispose();
+  });
+
   test('gpu() only runs the work without a context or the timer extension', () => {
     const p = makePanel();
     const plain = fps(p);

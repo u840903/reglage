@@ -9,16 +9,27 @@ const CSS = `/*rg:transport*/.rg-transport{flex-wrap:wrap;gap:4px 8px}
 .rg-transport>button{flex:none;width:52px;height:22px;border:0;border-radius:6px;background:var(--f);font-weight:500;cursor:pointer}
 .rg-transport>button[aria-pressed=true]{color:var(--a)}
 .rg-transport>input[type=range]{flex:1;accent-color:var(--a)}
+.rg-transport>select{flex:1 0 100%}
 .rg-transport>output{flex:none;font-variant-numeric:tabular-nums;color:var(--mu)}
 .rg-transport>label{display:flex;align-items:center;gap:4px;color:var(--mu);cursor:pointer}
 .rg-transport>label>input{margin:0;accent-color:var(--a)}`;
 
 /**
- * Adds a section that plays `player`: play and pause, a scrub bar, loop, and the current time.
+ * Adds a section that plays `player`, or one of several sequences by name (a drop-down picks
+ * which; switching restores the one before): play and pause, a scrub bar, loop, and the time.
  * Live play runs on the wall clock. Pausing mutes the effects unless "Effects while paused" is
  * checked. Every report goes to `onFrame`, including the one from a restore (Reset).
  */
-export function transport(panel: Panel, player: Player, options: TransportOptions = {}): Transport {
+export function transport(
+  panel: Panel,
+  players: Player | Record<string, Player>,
+  options: TransportOptions = {},
+): Transport {
+  const named: Record<string, Player> | null = 'apply' in players ? null : players;
+  const names = named ? Object.keys(named) : [];
+  let player = (named ? named[names[0] as string] : players) as Player;
+  if (!player) throw new Error('vippa: transport needs a sequence');
+  let name = names[0];
   const box = folder(panel, options.label ?? 'Sequence', {
     open: options.open,
     icon: options.icon,
@@ -35,6 +46,11 @@ export function transport(panel: Panel, player: Player, options: TransportOption
   row.dataset.control = 'transport';
   const widget = el('div', row);
   widget.className = 'rg-widget rg-transport';
+  const choice = names.length > 1 ? el('select', widget) : null;
+  if (choice) {
+    choice.setAttribute('aria-label', 'Sequence');
+    for (const n of names) choice.add(new Option(n));
+  }
   const button = el('button', widget);
   button.type = 'button';
   // Text nodes are updated through `data`, so no childList observer wakes each frame.
@@ -42,8 +58,11 @@ export function transport(panel: Panel, player: Player, options: TransportOption
   const range = el('input', widget);
   range.type = 'range';
   range.min = '0';
-  range.max = String(player.seconds);
-  range.step = String(1 / player.fps);
+  const fitRange = (): void => {
+    range.max = String(player.seconds);
+    range.step = String(1 / player.fps);
+  };
+  fitRange();
   range.setAttribute('aria-label', 'Time');
   const readout = el('output', widget).appendChild(document.createTextNode(''));
   const check = (text: string, on: boolean): HTMLInputElement => {
@@ -114,8 +133,36 @@ export function transport(panel: Panel, player: Player, options: TransportOption
     emit(player.seek(t));
   };
 
+  const listen = (): (() => void) =>
+    player.onRestore((r) => {
+      stop();
+      emit(r);
+      if (!disposed) panel.refresh();
+    });
+  let off = listen();
+
   const handle: Transport = {
     element: box.element,
+    get name() {
+      return name;
+    },
+    select(next) {
+      const p = named?.[next];
+      if (!p) throw new Error(`vippa: no sequence "${next}"`);
+      if (disposed || next === name) return;
+      stop();
+      off();
+      const had = player.engaged;
+      player.restore();
+      player = p;
+      name = next;
+      off = listen();
+      t = 0;
+      fitRange();
+      if (choice) choice.value = next;
+      show();
+      if (had) panel.refresh();
+    },
     get playing() {
       return playing;
     },
@@ -158,6 +205,7 @@ export function transport(panel: Panel, player: Player, options: TransportOption
 
   button.addEventListener('click', () => (playing ? handle.pause() : handle.play()), { signal });
   range.addEventListener('input', () => handle.seek(Number(range.value)), { signal });
+  choice?.addEventListener('change', () => handle.select(choice.value), { signal });
   loopBox.addEventListener('change', () => (loop = loopBox.checked), { signal });
   effectsBox.addEventListener(
     'change',
@@ -166,11 +214,6 @@ export function transport(panel: Panel, player: Player, options: TransportOption
     },
     { signal },
   );
-  const off = player.onRestore((r) => {
-    stop();
-    emit(r);
-    if (!disposed) panel.refresh();
-  });
   // Disposing the section (directly or through the panel) stops playback and restores.
   inner.children.add({ refresh() {}, dispose: () => handle.dispose() });
   show();
