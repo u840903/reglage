@@ -2,7 +2,7 @@ import { report } from './control.js';
 import { installKeyIsolation } from './isolation.js';
 import { adopt, BASE_CSS } from './styles.js';
 import type { Child, FinishListener, Panel, PanelOptions } from './types.js';
-import { setInternals } from './types.js';
+import { hiddenRoots, setInternals } from './types.js';
 
 /**
  * Builds the `<details>` body shared by panels and folders, open by default. Without `header`
@@ -51,6 +51,10 @@ export function panel(options: PanelOptions = {}): Panel {
   const children = new Set<Child>();
   const { details, body } = createSection('rg-panel', options.title ?? 'Controls', options);
   root.append(details);
+  if (options.hidden) {
+    host.hidden = true;
+    hiddenRoots.add(root);
+  }
 
   if (!options.container) {
     // The host scrolls, not the panel, so the scrollbar sits in the host's right padding,

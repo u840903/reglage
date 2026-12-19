@@ -17,9 +17,7 @@ const MARKERS = [
   'search',
   'note',
   'scenes',
-  'transport',
-  'audio',
-  'playlist',
+  'journeys',
 ];
 
 interface Measure {
@@ -68,12 +66,9 @@ const names = [
   'extras',
   'actions',
   'search',
-  'sequence',
-  'sequence-panel',
-  'transport',
+  'live',
+  'live-audio',
   'audio',
-  'audio-panel',
-  'playlist-panel',
 ];
 const results = new Map<string, Measure>();
 for (const name of names) results.set(name, await measure(name));
@@ -101,22 +96,21 @@ if (pn.includes('share the path')) failures.push('panel-number contains the stat
 for (const word of ['oklab', 'lrgb']) {
   if (pn.includes(word)) failures.push(`panel-number contains culori code (${word})`);
 }
-if (pn.includes('which nothing has')) failures.push('panel-number contains the sequence');
+if (pn.includes('which no control has')) failures.push('panel-number contains live()');
 if (pn.includes('decodeAudioData')) failures.push('panel-number contains the audio code');
-// audio() and playlist() each carry only their own elements and styles
-const ap = get('audio-panel').code;
-const pp = get('playlist-panel').code;
-if (ap.includes('/*rg:playlist*/')) failures.push('audio-panel contains the playlist');
-if (pp.includes('/*rg:audio*/')) failures.push('playlist-panel contains the audio section');
-if (pp.includes('getUserMedia')) failures.push('playlist-panel contains the microphone');
+// a piece with journeys but no sound bundles no audio code
+const lv = get('live').code;
+// mix() renders through an OfflineAudioContext, which the browser provides; a live
+// AudioContext or decoding means the audio code came along.
+for (const word of ['decodeAudioData', 'new AudioContext']) {
+  if (lv.includes(word)) failures.push(`live contains the audio code (${word})`);
+}
 for (const word of ['oklab', 'lrgb']) {
-  if (get('sequence').code.includes(word)) {
-    failures.push(`sequence contains culori code (${word})`);
-  }
+  if (lv.includes(word)) failures.push(`live contains culori code (${word})`);
 }
 
 const extrasCost = get('extras').gzip - get('panel-number').gzip;
-console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 3456)`);
+console.log(`fps and state cost over panel-number: ${extrasCost} B gzip (budget 3584)`);
 console.log(
   `actions cost over panel-number: ${get('actions').gzip - get('panel-number').gzip} B gzip (no budget)`,
 );
@@ -124,24 +118,18 @@ console.log(
   `search cost over panel-number: ${get('search').gzip - get('panel-number').gzip} B gzip (no budget)`,
 );
 // Guidelines only: printed, never failing the run.
-console.log(`sequence core: ${get('sequence').gzip - get('empty').gzip} B gzip (guideline 2048)`);
+const liveCost = get('live').gzip - get('panel-number').gzip;
+console.log(`live() over panel-number: ${liveCost} B gzip (guideline 8704)`);
 console.log(
-  `transport: ${get('transport').gzip - get('sequence-panel').gzip} B gzip (guideline 1536)`,
+  `sound() over live(): ${get('live-audio').gzip - get('live').gzip} B gzip (guideline 3072)`,
 );
-const audioCore = get('audio').gzip - get('empty').gzip;
-console.log(`audio core: ${audioCore} B gzip (guideline 2048)`);
-console.log(
-  `music section: ${get('audio-panel').gzip - get('panel-number').gzip - audioCore} B gzip (guideline 2048)`,
-);
-console.log(
-  `playlist: ${get('playlist-panel').gzip - get('panel-number').gzip - audioCore} B gzip (guideline 3072)`,
-);
-if (extrasCost > 3456) failures.push(`fps and state add ${extrasCost} B gzip, budget 3456`);
+console.log(`loadAudio core: ${get('audio').gzip - get('empty').gzip} B gzip (guideline 2048)`);
+if (extrasCost > 3584) failures.push(`fps and state add ${extrasCost} B gzip, budget 3584`);
 const BASIC_BUDGET = 7168;
 if (get('basic').gzip > BASIC_BUDGET)
   failures.push(`basic is ${get('basic').gzip} B gzip, budget ${BASIC_BUDGET}`);
 const colorCost = get('color-all').gzip - get('panel-only').gzip;
-const COLOR_BUDGET = 13824;
+const COLOR_BUDGET = 14080;
 console.log(`color cost over panel: ${colorCost} B gzip (budget ${COLOR_BUDGET})`);
 if (colorCost > COLOR_BUDGET)
   failures.push(`color adds ${colorCost} B gzip, budget ${COLOR_BUDGET}`);

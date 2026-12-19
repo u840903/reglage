@@ -17,6 +17,11 @@ export interface PanelOptions {
   open?: boolean;
   /** Element before the title, such as `icon(Waves)` from `vippa/icon`. */
   icon?: Element;
+  /**
+   * Builds the panel without showing it, for a render: its controls hold values as usual, and
+   * `persist` neither restores nor saves. Default false.
+   */
+  hidden?: boolean;
 }
 
 export interface Panel {
@@ -79,19 +84,32 @@ export interface ContainerInternals {
 /** What the state functions (`persist`, `changes`, `reset`) see of a value control. */
 export interface Entry {
   readonly name: string;
+  /** The object the control is bound to. */
+  readonly obj: object;
   /** The value the control was created with; objects are copied. */
   readonly start: unknown;
-  /** The value `reset` returns to: `start`, or the value the chosen preset gave it. */
-  base: unknown;
+  /** The value `reset` returns to: `start`, or the value the chosen scene gave it. */
+  home: unknown;
+  /** A number control's min and max, when it has both. */
+  readonly range?: readonly [number, number];
   read(): unknown;
   snap(value: unknown): unknown;
   /** Truthy, without throwing, when a stored value can be shown. */
   accepts?(value: unknown): unknown;
   /** Writes and shows `value` without callbacks. */
   set(value: unknown): void;
-  /** Writes and shows `value` as a committed user edit. */
+  /** Writes and shows `value` as a committed user edit; fires even when the value is the same. */
   commit(value: unknown): void;
+  /**
+   * Shows `value` in place of the bound value, without writing it: the control is driven. With
+   * `edit`, the control stays editable and an edit goes to `edit` instead of the bound value;
+   * without, it is disabled. `undefined` ends it and shows the bound value again.
+   */
+  drive(value: unknown, edit?: (value: unknown) => void): void;
 }
+
+/** Shadow roots of panels built with `hidden`: `persist` leaves them alone. */
+export const hiddenRoots: WeakSet<ShadowRoot> = new WeakSet();
 
 const registry = new WeakMap<Container, ContainerInternals>();
 

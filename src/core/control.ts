@@ -20,6 +20,8 @@ export interface Renderer<V> {
   snapshot?(value: V): unknown;
   /** Whether a stored value can be shown (truthy, without throwing); defaults to true. */
   accepts?(value: unknown): unknown;
+  /** A number control's min and max, when it has both. */
+  range?: readonly [number, number];
 }
 
 export type Render<V> = (widget: HTMLElement, ctx: RenderContext<V>) => Renderer<V>;
@@ -89,7 +91,16 @@ export function createControl<V>(
   const finishCbs = new Set<(value: V) => void>();
   const initial = read();
 
+  // While driven: the value shown in place of the bound one, and where an edit goes.
+  let driven: { value: V; edit?: (value: unknown) => void } | null = null;
+  let disabled = false;
   const commit = (value: V, final: boolean): void => {
+    if (driven) {
+      shown = snap(value);
+      driven.value = value;
+      driven.edit?.(value);
+      return;
+    }
     write(value);
     shown = snap(value);
     fire(changeCbs, value);
@@ -119,6 +130,7 @@ export function createControl<V>(
   parentInternals.body.append(row);
 
   const show = (value: V): void => {
+    if (driven) return;
     shown = snap(value);
     lastFinal = shown;
     renderer.update(value);
@@ -128,6 +140,7 @@ export function createControl<V>(
     row,
     isEditing: () => renderer.isEditing(),
     poll() {
+      if (driven) return false;
       pending = read();
       return !Object.is(snap(pending), shown);
     },
@@ -158,13 +171,15 @@ export function createControl<V>(
       return handle;
     },
     refresh() {
-      if (disposed) return;
+      if (disposed || driven) return;
       const value = read();
       if (!Object.is(snap(value), shown)) show(value);
     },
     disable(flag = true) {
-      row.classList.toggle('rg-disabled', flag);
-      renderer.disable(flag);
+      disabled = flag;
+      const off = flag || (driven !== null && !driven.edit);
+      row.classList.toggle('rg-disabled', off);
+      renderer.disable(off);
     },
     dispose() {
       if (disposed) return;
@@ -180,15 +195,41 @@ export function createControl<V>(
     const start = initial && typeof initial === 'object' ? { ...initial } : initial;
     entries.set(handle, {
       name,
+      obj,
       start,
-      base: start,
+      home: start,
+      range: renderer.range,
       read,
       snap: snap as (value: unknown) => unknown,
       accepts: renderer.accepts,
       set: handle.set as (value: unknown) => void,
       commit(value) {
         renderer.update(value as V);
+        lastFinal = undefined; // so it fires even when the value is the same
         commit(value as V, true);
+      },
+      drive(value, edit) {
+        if (disposed) return;
+        if (value === undefined) {
+          if (!driven) return;
+          driven = null;
+          row.classList.remove('rg-driven');
+          handle.disable(disabled);
+          const v = read();
+          shown = snap(v);
+          lastFinal = shown;
+          renderer.update(v);
+          return;
+        }
+        const was = driven;
+        driven = { value: value as V, edit };
+        row.classList.add('rg-driven');
+        if (!was || !was.edit !== !edit) handle.disable(disabled);
+        const s = snap(value as V);
+        if (!Object.is(s, shown) && !renderer.isEditing()) {
+          shown = s;
+          renderer.update(value as V);
+        }
       },
     });
   }

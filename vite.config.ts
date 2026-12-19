@@ -7,7 +7,7 @@ export default defineConfig({
         index: 'src/index.ts',
         color: 'src/color.ts',
         icon: 'src/icon.ts',
-        sequence: 'src/sequence.ts',
+        live: 'src/live.ts',
         audio: 'src/audio.ts',
       },
       formats: ['es'],

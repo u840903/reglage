@@ -1,5 +1,7 @@
 # vippa/audio: music that drives a piece
 
+> Superseded by [live.md](live.md) (0.6.0): `vippa/sequence`, `states()`, `audio()` and `playlist()` are gone.
+
 > Since [D52](../../DECISIONS.md#d52-the-music-players-tell-events-the-playlist-is-its-own-builder-and-header-moves-to-the-core): the `sequence` option below is gone (follow a sequence from the player's events and `time`), and the playlist is its own builder, `playlist(panel, tracks)`.
 
 A new entry point, `vippa/audio`, that plays music in a panel section and tells the piece what the music is doing, frame by frame, the same way live and in a render.

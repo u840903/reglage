@@ -10,6 +10,7 @@ export function fileSource(
   name?: string,
 ): AudioSource<never> {
   return {
+    key: typeof input === 'string' || input instanceof URL ? String(input) : undefined,
     async load(context) {
       let bytes: ArrayBuffer;
       if (input instanceof ArrayBuffer)

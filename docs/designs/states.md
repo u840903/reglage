@@ -1,5 +1,7 @@
 # States: named sequences, switched by name
 
+> Superseded by [live.md](live.md) (0.6.0): `vippa/sequence`, `states()`, `audio()` and `playlist()` are gone.
+
 A sequence plays one timeline. An interface for an AI agent moves between states: idle, waking, listening, thinking, working, speaking, error. Each state is a timeline of its own: some loop for as long as the state lasts (idle, thinking), some play once and hand over (waking goes to listening, an error goes back to idle). The app switches state when something happens; the look moves smoothly from wherever it is into the new state.
 
 ## Shape
