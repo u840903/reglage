@@ -36,12 +36,14 @@ import assert from 'node:assert/strict';
 const core = await import('vippa');
 const color = await import('vippa/color');
 const icons = await import('vippa/icon');
-const seq = await import('vippa/sequence');
-for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'note', 'presets', 'scenes', 'isFromPanel']) {
+const lv = await import('vippa/live');
+const sound = await import('vippa/audio');
+for (const name of ['panel', 'folder', 'number', 'text', 'checkbox', 'button', 'select', 'note', 'persist', 'isFromPanel']) {
   assert.equal(typeof core[name], 'function', name + ' is a function');
 }
-for (const name of ['sequence', 'fromObject', 'fromPanel', 'transport']) {
-  assert.equal(typeof seq[name], 'function', name + ' is a function');
+assert.equal(typeof lv.live, 'function', 'live is a function');
+for (const name of ['sound', 'fileSource', 'loadAudio']) {
+  assert.equal(typeof sound[name], 'function', name + ' is a function');
 }
 assert.equal(typeof color.color, 'function', 'color is a function');
 assert.equal(typeof icons.icon, 'function', 'icon is a function');
@@ -57,10 +59,19 @@ console.log('node import: ok');
     `import { folder, number, panel } from 'vippa';
 import { color, oklch } from 'vippa/color';
 import { icon } from 'vippa/icon';
-import { fromObject, sequence } from 'vippa/sequence';
+import { live, type Frame } from 'vippa/live';
+import { fileSource, loadAudio, sound } from 'vippa/audio';
 
-number(panel(), { a: 1 }, 'a');
-sequence(fromObject({ a: 0 }), { seconds: 1, keyframes: [{ at: 1, values: { a: 1 } }] });
+const params = { a: 1 };
+const p = panel();
+number(p, params, 'a', { min: 0, max: 2 });
+const l = live(p, {
+  sounds: { S: sound(fileSource('a.mp3'), { modifiers: [{ target: 'a', follows: 'bass', mode: 'add', amount: 1 }] }) },
+  journeys: { J: { seconds: 1, keyframes: [{ at: 1, values: { a: 2 } }] } },
+});
+const f: Frame = l.frame();
+const a: number = f.of(params).a;
+void loadAudio(fileSource(new ArrayBuffer(0))).then((track) => track.at(0).bass + a);
 folder(panel(), 'F', { icon: icon([['circle', { cx: 12, cy: 12, r: 10 }]]) });
 color(panel(), { c: '#fff' }, 'c', { spaces: [oklch] });
 `,

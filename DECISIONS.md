@@ -304,3 +304,84 @@ entries first.
 - **Choice:** the default title becomes "Performance"; the graph keeps showing work time, where the gap below the budget line is the headroom. The function stays `fps()`, and `label` still sets any title, such as "FPS".
 - **Source:** owner, choosing between the two.
 - **Trade-off:** apps that relied on the default title "FPS" now show "Performance" unless they pass `label`, and `search` finds the section by "perf", no longer by "fps".
+
+## D44: `vippa/audio` plays music from sources, analysed once at load
+
+- **Question:** A piece should move with its music, live and in a render. What does the music player play, what does it tell the piece, and how does it share time with a sequence?
+- **Choice:** a new entry point, `vippa/audio` ([design](docs/designs/audio.md)). A source hands over a whole decoded track and, if it has one, its own state over time; `fileSource` decodes files, and a sound-chip source (SID) lives outside vippa. Loudness, bass, mid, treble and onsets are worked out once when a track loads, so a render and the live page see the same numbers. The music section drives an optional sequence by the music's time, in place of a transport.
+- **Source:** owner, choosing any audio with a SID adapter, all three kinds of data, and a shared clock.
+- **Trade-off:** a whole track sits in memory (about 10 MB a minute), and analysis waits for it to decode; onsets stand in for beats, with no tempo or bar grid.
+
+## D45: Size guidelines for `vippa/audio`: 2,048 bytes for the core and for the section
+
+- **Question:** What guideline should `scripts/size.ts` print for the audio code?
+- **Choice:** 2,048 B gzip for the core (loading and analysis; 1,488 B at first) and 2,048 B for the music section over a panel (1,705 B), printed like the sequence's guidelines, never failing the run.
+- **Source:** the design's estimate (2.5 KB core, 1.5 KB section) moved to fit what was built.
+- **Trade-off:** none for apps that don't import `vippa/audio`; the size check fails if its code reaches the basic panel.
+
+## D46: `vippa/audio` listens to the microphone, analysed live
+
+- **Question:** The owner wants mic input in the music section. A track is analysed whole at load; live input can't be. How does it fit?
+- **Choice:** `mic: true` shows a Mic button, and `listen(stream?)` analyses live input in place of the track, through an AnalyserNode read once an animation frame. `frame()` keeps its shape (loudness, bass, mid, treble, onsets; `state` undefined), so a piece maps live input as it maps a track. Live input's range isn't known, so each value is scaled against the input's own loud end, which jumps up and falls back 3 dB a second, with 24 dB to 0 and a floor at −70 dB; onsets are spectral flux above the median of the last quarter second. The microphone is opened with echo cancellation, noise suppression and automatic gain off, and is analysed, not played.
+- **Source:** owner asked for mic input; the analysis and its numbers are the implementer's, first tried on Chrome's fake microphone.
+- **Trade-off:** live values depend on how loud things were a moment ago, so they aren't repeatable, and a render can't use them; onsets are found a frame late at most, without the look-ahead the track analysis has.
+
+## D47: `states()`: named sequences switched by name, in `vippa/sequence`
+
+- **Question:** An AI agent's interface moves between states (idle, waking, listening, thinking, working, speaking, error), each with a look of its own over time. How does a sequence support several, triggered by actions?
+- **Choice:** `states(binding, { name: def, ... })` in `vippa/sequence` ([design](docs/designs/states.md)): each state a sequence definition that loops or hands over to `next`; `go(name)` switches with a fade from the values shown (0.6 s by default); `update(now)` runs on the app's clock; one engagement and one set of rest values for all states. `stateButtons()` adds a button per state.
+- **Source:** owner, asking for actions that trigger sequences, after choosing the agent states.
+- **Trade-off:** the hand-over field is `next`, not `then`, since an object with `then` reads as a promise to `await`. A panel bound to running states saves nothing; the README recommends an object of its own.
+
+## D48: A transport can hold several sequences, by name
+
+- **Question:** The owner wants the sequence section to list every sequence (a story, and each of an agent's states), not one.
+- **Choice:** `transport(panel, { name: player, ... })` shows a drop-down of the names; switching stops playback, restores the sequence before, and starts the next at 0. `select(name)` and `name` do the same from code. One player, as before, shows no drop-down.
+- **Source:** owner.
+- **Trade-off:** only one sequence plays at a time in a section; the players may share a binding, since the one before is restored first.
+
+## D49: A playlist mode for the audio section
+
+- **Question:** The owner wants the audio section as a simple, classic player at the top of a panel: previous, play/pause, next, with the tracks as a playlist, and no volume, Load or mic.
+- **Choice:** `playlist: true` in `audio()`, laid out like a music app's player: the track's name and place, a thin progress bar with elapsed and remaining time, Previous, a round Play/Pause and Next, and the tracks as a list; volume, Load, dropping and the meters are left out. Picking a track (a row, Previous, Next) plays it; a track that ends stops there, without moving on to the next (the owner's choice). Looping a track is off by default in this mode.
+- **Source:** owner.
+- **Trade-off:** one more option on the section rather than a separate control, so it shares the section's loading, analysis and `frame()`.
+- **Scenes (added):** the owner wants the player to be a sequence player that plays audio: a track can be `{ source, before, after }`, seconds around its audio on one timeline, so the scrub bar, the times and pausing cover an app's action before a line and its state after.
+
+## D50: A section without a title bar, and states that start part-way
+
+- **Question:** The owner wants the player free at the top of the panel, not in a section that folds, but in the same inset as every section's controls; and scrubbing a scene must show the state at that moment without replaying what came before.
+- **Choice:** `header: false` on `audio()` hides the section's title bar and keeps it open, so its controls keep the inset. `states().go(name, { fade, at })` starts the state `at` seconds into its own time; its triggers and effects before that point don't fire.
+- **Source:** owner, for 062-ljusslinga.
+- **Trade-off:** only the audio section has `header: false`; a general headerless group in the core would serve any controls, and can replace it when a second need comes.
+
+## D51: Cheaper frames, at some size
+
+- **Question:** A creation that keeps the player, the states and the Performance section running wants a stable 120 fps; the code wrote the DOM and allocated on every frame.
+- **Choice:** the player builds only its mode's elements and writes text, the scrub bar and attributes only when they change (no child-list mutations per frame, so `actions()` stays quiet); loaded tracks are kept per source; onsets are found by binary search; the audio device starts while the page is idle rather than on the first Play (100 ms or more). `states()` reuses its objects and shares the player's window, trigger and restore code in `compile.ts`; triggers' seeds come from their place in the sorted list. The Performance graph redraws only when it moves a pixel, and the GPU timer and `hidden` writes are skipped when nothing changed.
+- **Source:** code review for 062-ljusslinga.
+- **Trade-off:** the Performance section and saved state are at 3,451 of 3,456 B gzip; the music section is about 4.4 KB against its 2,048 B guideline (the playlist's styles are most of it), and the sequence core about 2.4 KB against 2,048. Guidelines warn only. Returned empty `started` and `changed` lists can now be one shared, frozen array.
+
+
+## D52: The music players tell events, the playlist is its own builder, and `header` moves to the core
+
+- **Question:** A design review found `vippa/audio` hard to follow: one 650-line `audio()` with two layouts behind `playlist: true`, a `sequence` option that no creation used, and a consumer (062-ljusslinga) polling `time` each frame to guess at seeks, track changes, starts and ends. How should it be cut?
+- **Choice:** one internal engine (`src/audio/engine.ts`: the context and its clock, play, pause, seek and load, the per-source track cache, binary-searched onsets, the idle-time context, the events) and two builders, each with only its own elements and styles: `audio(panel, source, options)`, the classic section (volume, Load and dropping, meters, the tracks drop-down, and the microphone, which stays here only), returning `AudioSection` (`Music` plus `listening`, `listen()`, `stopListening()`); and `playlist(panel, tracks, options)`, the music app's player with scenes, returning `Music`. Both handles have `on(event, listener)` → unsubscribe, through the core's `fire()`: `'load'` (the track), `'play'`, `'pause'`, `'seek'` (the time: `seek()`, scrubbing, Previous, a loaded track starting at its timeline's start, Play from the end) and `'end'` (the timeline reached its end and stopped, in place of `'pause'`). `onLoad` and `sequence` are removed; the README shows how to follow a sequence from the events and `time`. `header: false` moves to `folder()` (through `createSection`, so the panel and folders share it): the summary is kept but hidden, since a `<details>` without one shows the browser's own, and the section is always open with an open folder's inset; the audio's `.rg-free` style goes.
+- **Source:** owner (API changes are fine before 1.0); code review of `vippa/audio` for 062-ljusslinga.
+- **Trade-off:** 062 has to move to `playlist()` and the events. The music section is 3,562 B gzip over a panel (was 4,399 with the playlist's styles), still over its 2,048 guideline; the playlist gets its own guideline of 3,072 B (2,910 at first). `header` costs the basic panel 13 B gzip (6,363 of 7,168); `fps` and state, which use `folder()`, went down 4 B (3,447 of 3,456). A headerless folder can still be closed from code with `open(false)`, which nothing does.
+
+## D53: Code builds, vippa tweaks
+
+- **Question:** As vippa grows (scenes, journeys, audio modifiers), what belongs in the panel and what in code?
+- **Choice:** A general rule. What a piece *is* gets built in code, with AI: which controls, scenes, journeys and keyframes exist, which modifiers a sound has, how things connect. vippa is for tweaking what's there while it runs: trying a line 20 wide instead of 10, or a modifier following the bass instead of the level. So the panel changes values (numbers, colours, choices among options code defined) and doesn't add, remove or rewire structure: no "add modifier" or "new keyframe" buttons. Copy takes the tweaked values back into code.
+- **Source:** owner.
+- **Trade-off:** the panel can't be used to build a piece from nothing; that is code's job. Things that only exist to be built in a UI (editors, timelines with draggable keys) stay out of vippa.
+
+## D54: Scenes, sounds and journeys in one driver, `live()`
+
+- **Question:** vippa had three ways to play values over time (`transport()`, `states()`, `playlist()` with app glue), a word ("scene") with three meanings, and no rule for who wins when the panel, a scene, a sequence and the music write the same control. What should replace them?
+- **Choice:** four concepts, in [docs/designs/live.md](docs/designs/live.md): controls hold values; scenes are named sets of values; sounds are a source plus modifiers; journeys are finite timelines that name scenes and sounds. One driver, `live(panel, { scenes, sounds, journeys }, options)` in `vippa/live`, builds their sections and owns `frame()`, the one place time moves and output is worked out. Each control has four values: the base (`obj[key]`, yours, the only one saved), the journey's, a trial (only while paused, never saved) and the output (`frame().of(obj)`, never written back). `persist` saves only the controls the user commits; a scene click commits every value it sets. A playing journey locks what it drives; its end, an interruption, `set()` and code writes save nothing. Sounds live in `vippa/audio` and reach `live()` through a small interface, so a piece without sound bundles no audio code (checked by `scripts/boundaries.ts` and `scripts/size.ts`). Modifiers' targets are fixed in code; a sound's strength replaces mute and the journey fade; nothing may target `Sounds/`, and keyframes may set only a strength there. Renders use `panel({ hidden: true })`, `cue()`, `at(t)` and an offline `mix()`.
+- **Removed:** `scenes()` and `presets()` from the core, `vippa/sequence` (`sequence`, `transport`, `states`, effects, triggers, generators), `audio()`, `playlist()` and the microphone.
+- **Decided while building:** Journeys come first in the panel, then Scenes; Sounds stay after the piece's own controls. While paused, modifiers push nothing. Seeking an ended journey cues it again, paused. An interruption drops trial values: what is kept is the journey's value. A modifier's signal is a pure function of the sound's time, so live, scrubbed and rendered frames agree; its follower runs at a fixed 86 Hz step. The panel shows a driven value at most every 50 ms.
+- **Source:** owner, through the brainstorm ([docs/designs/live-brief.md](docs/designs/live-brief.md)) and the design (`docs/designs/live.md`); D53.
+- **Trade-off:** a breaking change (0.6.0): 062-ljusslinga and 001-virrvarr need porting. `live()` is 8,247 B gzip over a panel (guideline 8,704), `sound()` 1,785 B over it. Per-control saving and the driven state grew `fps` and state to 3,518 B (budget raised to 3,584) and the color control to 13,906 B (budget raised to 14,080).

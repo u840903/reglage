@@ -1,0 +1,20 @@
+export { live } from './live/live.js';
+export type {
+  Fade,
+  Follow,
+  Frame,
+  Journey,
+  JourneySound,
+  Keyframe,
+  Live,
+  LiveDef,
+  LiveOptions,
+  Mode,
+  Modifier,
+  Scene,
+  Signals,
+  Sound,
+  SoundPort,
+  Values,
+  Voice,
+} from './live/types.js';

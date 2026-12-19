@@ -10,12 +10,13 @@ const CSS = `/*rg:folder*/.rg-folder>summary{font-weight:600}
 
 /**
  * Creates a collapsible group inside `parent`. `icon` is an element shown before the title,
- * such as `icon(Waves)` from `vippa/icon`.
+ * such as `icon(Waves)` from `vippa/icon`. With `header: false` the group has no title bar and
+ * is always open: its controls sit in the same inset as an open group's.
  */
 export function folder(
   parent: Container,
   title: string,
-  options: { open?: boolean; icon?: Element } = {},
+  options: { open?: boolean; icon?: Element; header?: boolean } = {},
 ): Folder {
   const parentInternals = internals(parent);
   const { root } = parentInternals;
@@ -23,7 +24,7 @@ export function folder(
   const controller = new AbortController();
   const children = new Set<Child>();
   const finish = new Set<FinishListener>();
-  const { details, body } = createSection('rg-folder', title, options.open ?? true, options.icon);
+  const { details, body } = createSection('rg-folder', title, options);
 
   let disposed = false;
   const handle: Folder = {

@@ -41,7 +41,7 @@ pnpm add vippa
 
 ### Panels and folders
 
-`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `icon` (see [Icons](#icons)), `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open?, icon? })` nests a collapsible group. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
+`panel(options?)` creates a panel fixed to the top right of the page, or inside `options.container`. Options: `title`, `icon` (see [Icons](#icons)), `container`, `width` (px, default 260), `labelWidth` (px or a CSS length such as `'50%'`, default `38%`), and `open`. Labels too long for their column end in "…" and show the full name on hover. A fixed panel taller than the window scrolls, with its scrollbar just outside its right edge, while the title row (and the search field, if any) stays at the top. `folder(parent, title, { open?, icon?, header? })` nests a collapsible group; with `header: false` it has no title bar and is always open, its controls in the same inset as an open folder's. Both have `open(flag?)`, `refresh()` and `dispose()`. Disposing a panel or folder removes everything inside it.
 
 ### Controls
 
@@ -83,77 +83,62 @@ actions(p);                             // copy and reset buttons in each header
 ```
 
 - `actions(panel)` adds two small buttons to the header of the panel and of every section that holds values: **Copy** puts all of that section's values on the clipboard as JSON (the panel's keyed by full path, such as `Maze/width`; a section's by path within it), and **Reset** puts them back where they started, or to the chosen scene. Reset is disabled while nothing it covers has moved, and the panel's buttons are hidden while the panel is closed. Call it after `persist`, so the buttons start from the restored values, and call `refresh()` on it after changing values from code.
-- `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves after every committed edit, except while a [sequence](#sequences) is engaged. Call it after adding the controls. It saves only values that differ from the ones the controls were created with, so new defaults in your code apply to anything not tweaked. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
+- `persist(container, { key, storage? })` restores saved values into the bound objects without firing callbacks, then saves the controls you change, after each edit. Call it after adding the controls (and after `live()`). It saves only the controls you have edited, so new defaults in your code apply to anything not tweaked, and values set from code, by a journey or by `set()` are never saved; picking a scene saves every value it sets. Stored values whose control is gone, whose type changed, or that the control can't show are skipped. `storage` defaults to `localStorage`. It returns a function that stops saving.
 - `changes(container)` returns the values that differ from the ones the controls were created with, by path, for example `{ "Maze/width": 24 }`. `values(container)` returns every value by path.
 - `reset(container)` puts every control back to the value it was created with, or to the value the chosen scene gave it, firing `onChange` and `onFinishChange` as a user edit would.
 - `onFinishChange(container, cb)` calls `cb(value, path)` once per committed edit to any control inside, with the path relative to that container. It returns an unsubscribe function.
 
 Two controls on the same path (the same key in one folder, or two folders with the same title) make these functions throw.
 
-### Scenes
+### Scenes, sounds and journeys
 
-`scenes(panel, list, { label?, open?, icon? })` adds a section at the top of the panel with one clickable row per scene, showing its name and a short description. Each scene gives values by path, as `changes()` does:
+`vippa/live` adds three things on top of the controls, each a section at the top of the panel. Your code defines them, and the panel plays and tweaks them:
+
+- **Scenes:** named sets of values. Pick one, tweak it, and you're in custom.
+- **Sounds:** audio files, each with modifiers that push controls up and down as it plays.
+- **Journeys:** timelines from scene to scene, with sounds along the way.
 
 ```ts
-scenes(p, {
-  'Colour, high definition': {
-    description: 'Saturated and detailed. Heavy on the GPU.',
-    values: { 'Colour/saturation': 1, 'Light/bloom': 0.6, 'Engine/detail': 2 },
+import { live } from 'vippa/live';
+import { fileSource, sound } from 'vippa/audio';
+
+const l = live(p, {
+  scenes: {
+    Calm: { description: 'Slow and wide', values: { 'Field/speed': 0.4, 'Trails/width': 3 } },
+    Storm: { values: { 'Field/speed': 3, 'Field/twist': 6 } },
   },
-  'Black and white, low definition': {
-    description: 'Grey and simple. Light on the GPU.',
-    values: { 'Engine/detail': 0.5 },
+  sounds: {
+    Drums: sound(fileSource('drums.mp3'), {
+      modifiers: [{ target: 'Field/twist', follows: 'onset', mode: 'add', amount: 3, release: 0.3 }],
+    }),
   },
-});
+  journeys: {
+    'Calm to storm': {
+      seconds: 20,
+      keyframes: [{ at: 0, scene: 'Calm' }, { at: 15, scene: 'Storm', fade: 10 }],
+      sounds: [{ sound: 'Drums', from: 5 }],
+    },
+  },
+}, { key: 'my-app-scene' });
+persist(p, { key: 'my-app-tweaks' }); // after live(), so the sound settings are restored too
+
+function frame(dt: number) {
+  const v = l.frame(dt).of(settings); // your values, with the journey and the sounds on top
+  draw(v);
+}
 ```
 
-Clicking one sets the controls it names to its values, and puts the controls that only other scenes name back to the value they were created with, as user edits, so `onFinishChange` and `persist` see them. Controls that no scene names, such as `listen()` readouts, are left alone and don't affect matching. A color without alpha keeps the control's alpha. The scene the current values match is marked with a check; changing something by hand clears the mark. The rows are a radio group: arrow keys move to the next or previous scene and apply it. Call it after `persist`, so it starts from the restored values. Picking a scene also makes it what `reset` and the Reset buttons return to. Pass `key` (and optionally `storage`) to remember the chosen scene across reloads, next to `persist`, which remembers the values. It returns `{ element, apply(name), refresh(), dispose() }`; call `refresh()` after changing values from code. A scene that names a path no control has, or gives a value its control rejects (such as a number outside a slider's range), throws. Clicking a scene while a [sequence](#sequences) is engaged stops the sequence first.
-
-`presets()` is the old name of `scenes()`, and is deprecated: it still works for one more release, with the section titled "Presets" by default, as are the types `Preset`, `Presets`, `PresetsOptions` and `PresetsControl` (now `Scene`, `Scenes`, `ScenesOptions` and `ScenesControl`).
-
-### Sequences
-
-`vippa/sequence` moves settings between looks over time, for animated clips. A sequence has two tracks. The value track holds keyframes at times in seconds, each with a scene or custom values and its own fade. The effect track holds triggers, which run once, and effects, which change values while they last. The sequence is written in code:
-
-```ts
-import { fromPanel, sequence, transport } from 'vippa/sequence';
-
-const player = sequence(fromPanel(p, settings), {
-  seconds: 30,
-  fade: 2, // seconds before each keyframe that its fade starts; 0 cuts
-  cut: ['Engine/detail'], // keys that never fade, such as settings that rebuild
-  scenes: list, // the scenes that keyframes name, as given to scenes()
-  keyframes: [
-    { at: 0, scene: 'Black and white, low definition', fade: 0 },
-    { at: 10, values: { 'Colour/saturation': 1 } },
-    { at: 20, values: { 'Colour/saturation': null }, fade: 'since' }, // null: back to its value before playing
-  ],
-  effects: [
-    // An effect: while it lasts, the strongest one sets its values.
-    { at: 12, length: 0.5, strength: 1, values: (get) => ({ 'Light/bloom': (get('bloom') as number) * 2 }) },
-    // A trigger: runs once when playback passes it, with a seeded rng.
-    { at: 15, run: ({ rng }) => burst(rng()) },
-  ],
-});
-transport(p, player, { onFrame: (report) => report.changed.length && rebuild() });
-```
-
-- **Keyframes.** `at` is in seconds and snaps to frames (`fps`, default 60). `fade` is the seconds before `at` that the fade starts, `0` for a cut, or `'since'` to fade from the previous keyframe that names the same setting; the default is the sequence's `fade`, which defaults to 0. `ease` shapes a fade (default smoothstep). Strings, booleans and keys in `cut` switch at arrival. Colors held as numbers (`0xff0000`) must be listed in `cut`, or they fade as garbage; color objects switch at arrival.
-- **Effects.** An effect is `{ at, length, strength, values(get, effect, t), level?(t) }`. Among the effects active at a time, the one with the highest `level(t)` (default `strength`) sets its values; `get(key)` reads the value track, or the value before playing. When it ends, keys only the effect set go back. A trigger is `{ at, run({ t, rng }) }`; its `rng` gives the same numbers on every pass. A generator, `{ generate({ seconds, seed, get, rng }) }`, returns effects and triggers when the sequence compiles, seeded by the sequence's `seed`.
-- **Bindings.** Keys are panel paths such as `Look/saturation`, or just the property name when only one control has it. `fromPanel(panel, obj?)` writes through the panel's controls, without callbacks, and writes keys that no control has to `obj`; it binds the controls that exist when you call it. `fromObject(obj)` writes a plain object, with no panel, and resolves a path by its last part, so the same sequence runs headless.
-- **The player.** `apply(t)` writes the values at `t` and fires the triggers and effects since the previous `t`; time only moves forward, so call `seek(t)` to jump (it fires nothing), or `apply(t, { wrap: true })` for a loop. The first `apply` fires what is at exactly `t`. `at(t)` returns the values without writing them, `mute()` turns the effects off, and `restore()` puts back the values from before the first `apply` or `seek`. Each of `apply`, `seek` and `restore` returns a report: `changed` (the cut keys that were written, so rebuild when it isn't empty), `started` (effects that started, for sound), `active`, and `seek`. `onRestore(cb)` hears every restore, including Reset.
-- **The transport.** `transport(panel, player, { label?, open?, icon?, loop?, onFrame? })` adds a section with Play and Pause, a scrub bar, Loop, the time, and "Effects while paused". Play runs on the wall clock. Pausing mutes the effects unless that box is checked. Every report, including a restore's, goes to `onFrame(report, t)`. Its `dispose()` restores.
-- **Engaged mode.** From the first `apply` or `seek` until `restore()`, the panel is engaged: `persist` saves nothing, Reset (and the free `reset()`) stops the sequence and puts back the values from before it, clicking a scene stops it first, and Copy copies the values on screen. To change something, pause and drag a slider: the picture follows, but the edit isn't saved, and `restore()` drops it. Only one sequence can be engaged in a panel at a time.
-
-For a frame-exact export, read `player.effects` once (it compiles on each read until the sequence engages), then `apply(i / fps)` for each frame `i`, then `restore()`:
-
-```ts
-const effects = player.effects; // for the sound
-player.apply(0);
-for (let i = 0; i < warmup; i++) step(); // what is at 0 s has fired once
-for (let i = 0; i <= 30 * 60; i++) record(player.apply(i / 60)); // apply(0) again fires nothing
-player.restore();
-```
+- **Your object holds what you set; what moves comes from `frame()`.** A playing journey and the sounds never write your object. `frame(dt)` works out what to draw, and `of(obj)` gives it in the shape of `obj`, as a separate object that is reused each frame. Without journeys or sounds playing, it equals your object, so a piece that only uses scenes can skip `frame()`. `changed` lists the paths whose value moved since the last frame, and `time` is the journey's time.
+- **Scenes.** Clicking a scene sets the controls it names and puts the controls that only other scenes name back, as user edits: `onFinishChange` fires and `persist` saves every value the scene sets. The scene the values match is checked. Controls no scene names are left alone. A color without alpha keeps the control's alpha. The rows are a radio group, so arrow keys pick the next scene. A picked scene is what Reset returns to; pass `key` (and optionally `storage`) to remember it across reloads. `set(name)` sets a scene from code quietly: nothing is saved, and Reset keeps its target. A scene that names a missing path, or a value its control rejects, throws when `live()` is called.
+- **Journeys.** A journey lasts `seconds` and is made of keyframes, each with a scene, values, or both. `fade` is the seconds before `at` that a value starts moving (`'since'`: from the previous keyframe that names it). Numbers fade along a smoothstep; strings, booleans, colors and the paths in `cut` switch on arrival. A journey fades in from whatever is on screen over `enter` seconds (default 0.5). Start one by clicking its row, or with `play(name)`; `pause()`, `seek(t)` and `stop()` do what they say, and the bar at the top of the section scrubs.
+- **While a journey plays, the controls it drives are locked** and show its values. Pause to tweak: a change to a driven control is then a trial, drawn and copied but never saved, and Play, seek or stop drops it.
+- **A journey ends where it ended.** The values it drove stay as they were at its last moment, as unsaved values, and a scene is checked only if they match it. Picking a scene, Reset, another journey, `set()` or `stop()` count as an end at that moment.
+- **Sounds.** `sound(source, { modifiers })` from `vippa/audio` makes one. Each has a folder under Sounds with a Play button, a `strength` (0–1, scaling its volume and its modifiers), and a folder per modifier. A modifier's `target` is fixed in code and must be a number control with a min and max; in the panel you tweak what it `follows` (`level`, `bass`, `mid`, `treble` or `onset`), its `mode` (`add` adds amount × signal, `times` multiplies by 1 + amount × signal, `to` moves toward the amount), `amount`, `attack` and `release`. Its readout shows its push as the sound plays. The slider keeps showing your value, which is what gets saved.
+- **A sound plays on its own or in a journey.** Its Play button (or `sound(name, true)`) loops it over whatever is on screen. A journey plays the sounds it lists from `from` to `to` seconds, takes over one that was playing on its own, and leaves it stopped. A keyframe can set `Sounds/<name>/strength` to fade a sound in or out; it can't set anything else under Sounds, and a modifier can't target Sounds at all. Pause holds everything, sounds included.
+- **One clock.** While sound plays, time follows the audio clock, so the picture keeps up with what you hear.
+- **Renders.** For a frame-exact export, make the panel with `hidden: true` (it saves nothing), `cue(name)` the journey, call `at(i / fps)` for each frame, and `mix({ seconds, sampleRate? })` for the soundtrack: an `AudioBuffer` with every sound mixed in at its strength. `at()` starts exactly on the first keyframe, without the fade-in.
+- **Copy.** While `live()` is in use, the panel's Copy groups the values by where they belong: the scene and your changes over it, each sound's changed settings, and a paused journey's trial values with the moment and keyframe they are near.
+- **Size.** A piece without sounds bundles no audio code: `vippa/live` never imports `vippa/audio`.
 
 ### Search
 
@@ -207,7 +192,7 @@ The panel is dark by default; set `--vippa-scheme: light`, or `light dark` to fo
 
 ## Examples
 
-[`examples/flow-field`](https://github.com/u840903/vippa/tree/main/examples/flow-field) is a full-screen WebGL2 flow field with up to 250,000 particles, driven by a panel that uses every control type, `search`, `actions`, `fps`, `persist` and button shortcuts. Run `pnpm examples` and open the printed address.
+[`examples/flow-field`](https://github.com/u840903/vippa/tree/main/examples/flow-field) is a full-screen WebGL2 flow field with up to 250,000 particles, driven by a panel that uses every control type, `search`, `actions`, `fps`, `persist` and button shortcuts, with scenes, sounds and journeys from `live()`. Run `pnpm examples` and open the printed address.
 
 ## Development
 

@@ -4,9 +4,11 @@
 
 import { oklch as toOklch } from 'culori';
 import {
+  AudioLines,
   Captions,
   Gauge,
   Palette,
+  Route,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -14,6 +16,7 @@ import {
   Wind,
   Zap,
 } from 'lucide';
+import { fileSource, sound } from '../../src/audio.ts';
 import { color, oklch } from '../../src/color.ts';
 import { icon } from '../../src/icon.ts';
 import {
@@ -25,12 +28,13 @@ import {
   number,
   panel,
   persist,
-  scenes,
   search,
   select,
   text,
 } from '../../src/index.ts';
+import { type Journey, live, type Scene } from '../../src/live.ts';
 import { FADE_FS, FULLSCREEN, PARTICLE_FS, PARTICLE_VS, UPDATE } from './shaders.ts';
+import { SOUNDS } from './sounds.ts';
 
 /** Field shapes, by the number the update shader expects. */
 const SHAPES = { flow: 0, orbit: 1, vortex: 2, smoke: 3 };
@@ -230,63 +234,139 @@ const gl = canvas.getContext('webgl2', {
   antialias: false,
   premultipliedAlpha: true,
 }) as WebGL2RenderingContext;
-// With the context, the monitor times the GPU work too: the particle step as compute, the
-// drawing as render. The frame loop reports its CPU time with begin() and end().
-const monitor = fps(p, { open: false, icon: icon(Gauge), gl });
+// Each scene sets the paths it names; paths only other scenes name go back to their defaults.
+const SCENES: Record<string, Scene> = {
+  'Neon contours': {
+    description: 'Glowing rainbow lines that gather into contours and glide. Heavier on the GPU.',
+    values: {
+      'General/particles': 150000,
+      'Field/detail': 4,
+      'Field/twist': 6,
+      'Field/wind': 0.015,
+      'Field/heading': 30,
+      ...paletteValues('Rainbow'),
+      'Trails/fade': 0.3,
+      'Trails/dots': true,
+    },
+  },
+  Tide: {
+    description: 'Wide currents in blue and violet, flowing slowly left.',
+    values: {
+      'General/speed': 1.1,
+      'Field/detail': 1.1,
+      'Field/twist': 2.4,
+      'Field/morph': 0.25,
+      'Field/wind': 0.04,
+      'Field/heading': 180,
+      ...paletteValues('Lagoon'),
+      'Trails/fade': 0.04,
+    },
+  },
+  Smoke: {
+    description: 'Gray swirls that billow and slowly rise, like smoke.',
+    values: {
+      'General/particles': 80000,
+      'General/speed': 1.3,
+      'Field/shape': 'smoke',
+      'Field/detail': 1.4,
+      'Field/twist': 2,
+      'Field/morph': 0.35,
+      'Field/wind': 0.03,
+      'Field/heading': 90,
+      ...paletteValues('Grayscale'),
+      'Color/blend': 'screen',
+      'Trails/fade': 0.025,
+      'Trails/width': 0.8,
+    },
+  },
+};
+// Sounds: a source, and the modifiers that push controls as it plays. Two sounds can share
+// one source and react differently.
+const drums = fileSource(SOUNDS.Drums?.() ?? new ArrayBuffer(0), 'Drums');
+const SOUND_DEFS = {
+  Pulse: sound(fileSource(SOUNDS.Pulse?.() ?? new ArrayBuffer(0), 'Pulse'), {
+    modifiers: [{ target: 'Trails/width', follows: 'level', mode: 'add', amount: 2 }],
+  }),
+  Drums: sound(drums, {
+    modifiers: [
+      { target: 'Field/twist', follows: 'onset', mode: 'add', amount: 3, release: 0.35 },
+      { target: 'General/speed', follows: 'bass', mode: 'times', amount: 1.5, release: 0.1 },
+    ],
+  }),
+  'Drums bright': sound(drums, {
+    modifiers: [
+      { target: 'Color/cycle', follows: 'onset', mode: 'add', amount: 0.3, release: 0.3 },
+      { target: 'Trails/fade', follows: 'treble', mode: 'add', amount: 0.1 },
+    ],
+  }),
+  Drone: sound(fileSource(SOUNDS.Drone?.() ?? new ArrayBuffer(0), 'Drone'), {
+    modifiers: [{ target: 'Field/detail', follows: 'level', mode: 'add', amount: 2, release: 0.5 }],
+  }),
+};
+// Journeys: timelines from scene to scene, with sounds along the way. A sound's strength fades
+// it in and out.
+const JOURNEYS: Record<string, Journey> = {
+  'Smoke clears to tide': {
+    description: 'Gray swirls thin out into slow blue currents, and the wind picks up.',
+    seconds: 24,
+    keyframes: [
+      { at: 0, scene: 'Smoke', values: { 'Sounds/Drums/strength': 0 } },
+      { at: 10, scene: 'Tide', values: { 'Sounds/Drums/strength': 1 }, fade: 8 },
+      {
+        at: 20,
+        scene: 'Tide',
+        values: { 'Field/wind': 0.09, 'Sounds/Drums/strength': 0 },
+        fade: 4,
+      },
+    ],
+    sounds: [{ sound: 'Pulse' }, { sound: 'Drums', from: 6, to: 20 }],
+    cut: ['General/particles'],
+  },
+  'Tide turns neon': {
+    description: 'The currents twist and turn, then light up as rainbow contours.',
+    seconds: 20,
+    keyframes: [
+      { at: 0, scene: 'Tide', values: { 'Sounds/Drone/strength': 1 } },
+      { at: 6, scene: 'Tide', values: { 'Field/twist': 5, 'Field/heading': 0 }, fade: 5 },
+      { at: 13, scene: 'Neon contours', values: { 'Sounds/Drone/strength': 0 }, fade: 6 },
+    ],
+    sounds: [
+      { sound: 'Drone', to: 13 },
+      { sound: 'Drums bright', from: 10 },
+    ],
+    cut: ['General/particles'],
+  },
+  'Neon burns to smoke': {
+    description: 'The contours race and tangle, then dissolve into smoke.',
+    seconds: 18,
+    keyframes: [
+      { at: 0, scene: 'Neon contours' },
+      { at: 5, scene: 'Neon contours', values: { 'General/speed': 3, 'Field/twist': 8 }, fade: 4 },
+      { at: 11, scene: 'Smoke', fade: 5 },
+    ],
+    sounds: [
+      { sound: 'Drums', to: 11 },
+      { sound: 'Drone', from: 9 },
+    ],
+    cut: ['General/particles'],
+  },
+};
+const l = live(
+  p,
+  { scenes: SCENES, sounds: SOUND_DEFS, journeys: JOURNEYS },
+  {
+    key: 'vippa-flow-field-preset',
+    icons: { scenes: icon(Sparkles), journeys: icon(Route), sounds: icon(AudioLines) },
+  },
+);
+// After live(), so the sound settings are restored too.
 persist(p, { key: 'vippa-flow-field' });
 // With a named palette, the colors are that palette's, whatever was saved.
 applyPalette();
 p.refresh();
-// Each scene sets the paths it names; paths only other scenes name go back to their defaults.
-scenes(
-  p,
-  {
-    'Neon contours': {
-      description: 'Glowing rainbow lines that gather into contours and glide. Heavier on the GPU.',
-      values: {
-        'General/particles': 150000,
-        'Field/detail': 4,
-        'Field/twist': 6,
-        'Field/wind': 0.015,
-        'Field/heading': 30,
-        ...paletteValues('Rainbow'),
-        'Trails/fade': 0.3,
-        'Trails/dots': true,
-      },
-    },
-    Tide: {
-      description: 'Wide currents in blue and violet, flowing slowly left.',
-      values: {
-        'General/speed': 1.1,
-        'Field/detail': 1.1,
-        'Field/twist': 2.4,
-        'Field/morph': 0.25,
-        'Field/wind': 0.04,
-        'Field/heading': 180,
-        ...paletteValues('Lagoon'),
-        'Trails/fade': 0.04,
-      },
-    },
-    Smoke: {
-      description: 'Gray swirls that billow and slowly rise, like smoke.',
-      values: {
-        'General/particles': 80000,
-        'General/speed': 1.3,
-        'Field/shape': 'smoke',
-        'Field/detail': 1.4,
-        'Field/twist': 2,
-        'Field/morph': 0.35,
-        'Field/wind': 0.03,
-        'Field/heading': 90,
-        ...paletteValues('Grayscale'),
-        'Color/blend': 'screen',
-        'Trails/fade': 0.025,
-        'Trails/width': 0.8,
-      },
-    },
-  },
-  { icon: icon(Sparkles), key: 'vippa-flow-field-preset' },
-);
+// With the context, the monitor times the GPU work too: the particle step as compute, the
+// drawing as render. The frame loop reports its CPU time with begin() and end().
+const monitor = fps(p, { open: false, icon: icon(Gauge), gl });
 actions(p);
 
 // --- GPU setup (the context is made above, for the monitor) ----------------
@@ -402,7 +482,7 @@ const toSrgb = (c: number): number =>
 
 /** Paints the palette into a strip and uploads it as a texture, when it has changed. */
 function updatePalette(): void {
-  const { palette, from, via, to } = state;
+  const { palette, from, via, to } = v;
   if (
     palette === lastPalette[0] &&
     from === lastPalette[1] &&
@@ -412,9 +492,7 @@ function updatePalette(): void {
     return;
   lastPalette = [palette, from, via, to];
   const list =
-    state.palette === 'Custom'
-      ? [state.from, hex(state.via), state.to, state.from]
-      : [...PALETTES[state.palette]];
+    v.palette === 'Custom' ? [v.from, hex(v.via), v.to, v.from] : [...PALETTES[v.palette]];
   const grad = sg.createLinearGradient(0, 0, STRIP, 0);
   list.forEach((c, i) => {
     grad.addColorStop(i / (list.length - 1), c);
@@ -432,16 +510,18 @@ const caption = document.querySelector('#caption') as HTMLElement;
 const [captionTitle, captionCredit] = caption.children as unknown as [HTMLElement, HTMLElement];
 /** Copies the caption settings into the box, touching the page only when they changed. */
 function showCaption(): void {
-  if (captionTitle.textContent !== state.title) captionTitle.textContent = state.title;
-  if (captionCredit.textContent !== state.credit) captionCredit.textContent = state.credit;
-  const hide = !state.showCaption || !(state.title + state.credit).trim();
+  if (captionTitle.textContent !== v.title) captionTitle.textContent = v.title;
+  if (captionCredit.textContent !== v.credit) captionCredit.textContent = v.credit;
+  const hide = !v.showCaption || !(v.title + v.credit).trim();
   if (caption.hidden !== hide) caption.hidden = hide;
 }
 
 // --- Frame ---------------------------------------------------------------
+/** The values drawn this frame. */
+let v: typeof state = state;
 const dpr = (): number => Math.min(devicePixelRatio, 2);
 function background(alpha: number): void {
-  const { r, g, b } = state.background;
+  const { r, g, b } = v.background;
   gl.useProgram(fade);
   F.f('uColor', toSrgb(r), toSrgb(g), toSrgb(b), alpha);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -468,12 +548,14 @@ function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   requestAnimationFrame(frame);
+  // What to draw: the panel's values, with a playing journey's and the sounds' on top.
+  v = l.frame(dt).of(state);
   showCaption();
   if (state.paused) return;
   monitor.begin();
   updatePalette();
   time += dt;
-  offset = (((offset + state.cycle * dt) % 1) + 1) % 1;
+  offset = (((offset + v.cycle * dt) % 1) + 1) % 1;
   const w = canvas.width;
   const h = canvas.height;
 
@@ -488,15 +570,15 @@ function frame(now: number): void {
     U.i('uState', 0);
     U.f('uTime', time);
     U.f('uDt', dt);
-    U.f('uSpeed', state.speed);
-    U.f('uDetail', state.detail);
-    U.f('uTwist', state.twist);
-    U.f('uMorph', state.morph);
+    U.f('uSpeed', v.speed);
+    U.f('uDetail', v.detail);
+    U.f('uTwist', v.twist);
+    U.f('uMorph', v.morph);
     U.f('uAspect', w / h);
-    U.i('uShape', SHAPES[state.shape]);
-    const rad = (state.heading * Math.PI) / 180;
+    U.i('uShape', SHAPES[v.shape]);
+    const rad = (v.heading * Math.PI) / 180;
     // Screen y grows downward in the field, so "up" is negative y.
-    U.f('uWind', Math.cos(rad) * state.wind, -Math.sin(rad) * state.wind);
+    U.f('uWind', Math.cos(rad) * v.wind, -Math.sin(rad) * v.wind);
     U.i('uReset', reset);
     U.f('uPhase', ...phases);
     U.v3('uVortex', vortices);
@@ -511,9 +593,9 @@ function frame(now: number): void {
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    background(state.fade);
+    background(v.fade);
 
-    const [eq, src, dst] = BLENDS[state.blend];
+    const [eq, src, dst] = BLENDS[v.blend];
     gl.blendEquation(eq);
     gl.blendFunc(src, dst);
     gl.useProgram(draw);
@@ -527,11 +609,11 @@ function frame(now: number): void {
     D.i('uCur', 1);
     D.i('uPalette', 2);
     D.i('uSide', SIDE);
-    D.i('uDots', state.dots ? 1 : 0);
+    D.i('uDots', v.dots ? 1 : 0);
     D.f('uRes', w, h);
-    D.f('uWidth', Math.max(1, state.width * dpr()));
+    D.f('uWidth', Math.max(1, v.width * dpr()));
     D.f('uOffset', offset);
-    const count = Math.min(state.particles, MAX);
+    const count = Math.min(v.particles, MAX);
     // More particles overlap more, so each one is dimmer: the picture keeps the same brightness.
     D.f('uGain', Math.min(1, 5000 / count) ** 0.6);
     gl.drawArrays(gl.TRIANGLES, 0, count * 6);

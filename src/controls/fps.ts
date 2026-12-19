@@ -84,6 +84,12 @@ const push = <T>(list: T[], v: T): void => {
   list.push(v);
   if (list.length > SAMPLES) list.shift();
 };
+// Sets `hidden` only when it changes, so an unchanged element isn't touched.
+const hide = (e: HTMLElement, v: boolean): void => {
+  if (e.hidden !== v) e.hidden = v;
+};
+// No dash, for the lines after the dashed budget line.
+const SOLID: number[] = [];
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = '',
@@ -195,14 +201,15 @@ export function fps(
     lastFrame = now;
   };
 
-  // Reads the answers the GPU has ready, oldest first; they arrive in the order asked.
+  // Reads the answers the GPU has ready, oldest first; they arrive in the order asked. Most
+  // frames have none, so the oldest's availability is asked before anything else.
   const poll = (): void => {
-    if (!gl || !ext || !pending.length) return;
-    // A disjoint event (power state change, context switch) makes the timings meaningless.
-    const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
-    while (pending.length) {
+    let disjoint: unknown;
+    while (gl && ext && pending.length) {
       const p = pending[0] as Pending;
       if (!gl.getQueryParameter(p.query, gl.QUERY_RESULT_AVAILABLE)) break;
+      // A disjoint event (power state change, context switch) makes the timings meaningless.
+      disjoint ??= gl.getParameter(ext.GPU_DISJOINT_EXT);
       pending.shift();
       if (!disjoint)
         add(gpu[p.phase], gl.getQueryParameter(p.query, gl.QUERY_RESULT) / 1e6, p.frame);
@@ -214,9 +221,20 @@ export function fps(
   let budget = 1000 / 60;
   let color = '';
   let warn = '';
-  // The canvas's size in device pixels, read at each flush rather than in every frame's draw.
+  let dash = SOLID;
+  // The canvas's size in CSS pixels, kept by a ResizeObserver so no flush forces a layout, and
+  // in device pixels, worked out at each flush.
+  let box: DOMRectReadOnly = new DOMRect();
+  const resize = new ResizeObserver(([e]) => {
+    box = (e as ResizeObserverEntry).contentRect;
+  });
+  resize.observe(canvas);
   let width = 0;
   let height = 0;
+  // The graph's fill and stroke, made at each flush (when the colors or size may change), and
+  // the scroll offset last drawn, in device pixels: -1 when the next frame must draw.
+  let paint: CanvasGradient | string = '';
+  let drawn = -1;
   const gpuTimed = (): number => gpu.compute.frames || gpu.render.frames;
   // GPU answers come a few frames late, so a window that has none yet uses the last one's.
   let lastGpu = 0;
@@ -231,20 +249,24 @@ export function fps(
       ? Math.min(Math.max(average(cpu), lastGpu), interval(elapsed))
       : slowest;
   };
-  // Drawn every frame while open, so the graph scrolls smoothly: the finished windows move left
-  // as the current one fills, and the newest point follows the current window.
+  // Drawn while open, so the graph scrolls smoothly: the finished windows move left as the
+  // current one fills, and the newest point follows the current window. A frame that wouldn't
+  // move it a whole device pixel, the usual case at high refresh rates, draws nothing.
   const draw = (now: number): void => {
     ctx ??= canvas.getContext('2d');
     // A closed parent folder leaves the canvas without size: nothing to draw.
     if (!ctx || !width) return;
+    const step = width / (SAMPLES - 1);
+    const progress = Math.min((now - start) / WINDOW_MS, 1);
+    const offset = Math.round(progress * step);
+    if (offset === drawn) return;
+    drawn = offset;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
     const scale = devicePixelRatio || 1;
     const n = worst.length;
-    const step = width / (SAMPLES - 1);
-    const progress = Math.min((now - start) / WINDOW_MS, 1);
     // Point i of the finished windows; the current window's point is at the right edge.
     const x = (i: number): number => width - (n - 1 - i + progress) * step;
     // Twice the budget fills the graph, so the budget line sits in the middle.
@@ -253,18 +275,20 @@ export function fps(
     ctx.strokeStyle = color;
     ctx.lineWidth = scale;
     ctx.globalAlpha = 0.5;
-    ctx.setLineDash([3 * scale, 3 * scale]);
+    ctx.setLineDash(dash);
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
     ctx.lineTo(width, height / 2);
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.setLineDash(SOLID);
     ctx.globalAlpha = 1;
     if (!n) return;
-    // The usual color below the budget line, the warning color above.
-    const paint = ctx.createLinearGradient(0, 0, 0, height);
-    paint.addColorStop(0.5, warn);
-    paint.addColorStop(0.5, color);
+    if (!paint) {
+      // The usual color below the budget line, the warning color above.
+      paint = ctx.createLinearGradient(0, 0, 0, height);
+      paint.addColorStop(0.5, warn);
+      paint.addColorStop(0.5, color);
+    }
     ctx.strokeStyle = ctx.fillStyle = paint;
     ctx.beginPath();
     for (let i = 0; i < n; i++) ctx.lineTo(x(i), y(worst[i] as number));
@@ -338,23 +362,26 @@ export function fps(
           dropped,
           `min ${stats[0]} · avg ${stats[1]} · max ${stats[2]}`,
         );
-        // Read before this flush's writes below, so it doesn't force a layout of them.
         const scale = devicePixelRatio || 1;
-        width = Math.round(canvas.clientWidth * scale);
-        height = Math.round(canvas.clientHeight * scale);
+        width = Math.round(box.width * scale);
+        height = Math.round(box.height * scale);
+        dash = [3 * scale, 3 * scale];
+        // Read before this flush's writes below, so it doesn't force a restyle of them.
         const style = getComputedStyle(canvas);
         color = style.color;
         warn = style.getPropertyValue('--vippa-warn') || '#ff6b5e';
+        paint = '';
+        drawn = -1;
         // A bar whose timings stopped coming is hidden, until they come again.
-        cpuBar.line.hidden = !cpu.frames;
-        gpuBar.line.hidden = !gpuTimed();
-        legend.hidden = !compute || gpuBar.line.hidden;
+        hide(cpuBar.line, !cpu.frames);
+        hide(gpuBar.line, !gpuTimed());
+        hide(legend, !compute || !gpuTimed());
         if (cpu.frames) time(cpuBar, [average(cpu)]);
         const mem = (performance as { memory?: HeapMemory }).memory;
         if (mem) {
           const mb = (v: number): number => Math.round(v / 1048576);
           const used = mem.usedJSHeapSize;
-          memBar.line.hidden = false;
+          hide(memBar.line, false);
           show(
             memBar,
             [used],
@@ -397,9 +424,10 @@ export function fps(
     rafId = requestAnimationFrame(loop);
   };
 
+  // Called every frame the app times something: writes only what changes.
   const reveal = (b: ReturnType<typeof bar>): void => {
-    b.line.hidden = false;
-    legend.hidden = !compute;
+    hide(b.line, false);
+    hide(legend, !compute);
   };
 
   const handle: FpsMonitor = {
@@ -446,6 +474,7 @@ export function fps(
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(rafId);
+      resize.disconnect();
       if (gl) for (const q of [...spare, ...pending.map((p) => p.query)]) gl.deleteQuery(q);
       section.dispose();
     },

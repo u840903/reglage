@@ -5,18 +5,6 @@ export { folder } from './controls/folder.js';
 export { type FpsMonitor, fps, type GpuPhase } from './controls/fps.js';
 export { type Note, note } from './controls/note.js';
 export { number } from './controls/number.js';
-export {
-  type Preset,
-  type Presets,
-  type PresetsControl,
-  type PresetsOptions,
-  presets,
-  type Scene,
-  type Scenes,
-  type ScenesControl,
-  type ScenesOptions,
-  scenes,
-} from './controls/scenes.js';
 export { type Search, search } from './controls/search.js';
 export { select } from './controls/select.js';
 export {

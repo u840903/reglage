@@ -40,6 +40,7 @@ details[open]>summary::after{background-size:10px 1.5px,0 0}
 .rg-row>label{flex:0 0 var(--vippa-label-width,38%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:var(--h);color:var(--mu)}
 .rg-widget{flex:1;display:flex;align-items:center;gap:6px;min-width:0;min-height:var(--h)}
 .rg-disabled{opacity:.4;pointer-events:none}
+.rg-driven>label{color:var(--a)}
 input,select,textarea,button{box-sizing:border-box;font:inherit;color:inherit;margin:0;min-width:0}
 input[type=text],input[type=search],textarea,select{width:100%;height:22px;background:var(--f);border:1px solid var(--l);border-radius:6px;padding:0 7px;text-overflow:ellipsis}
 :is(input[type=text],input[type=search],textarea,select):focus{outline:0;border-color:var(--a)}

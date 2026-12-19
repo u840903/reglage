@@ -1,6 +1,6 @@
 import { report } from '../core/control.js';
 import type { Container, ContainerInternals, Entry } from '../core/types.js';
-import { entries, internals, sectionOf } from '../core/types.js';
+import { entries, hiddenRoots, internals, sectionOf } from '../core/types.js';
 
 /** Every value control under `section`, keyed by `Folder/…/key`, relative to `section`. */
 export function walk(
@@ -23,17 +23,21 @@ export function walk(
   return out;
 }
 
-/**
- * Panels with an engaged sequence, by shadow root, with the function that stops it (restoring
- * the values from before it engaged). A panel and its folders share one root. While a root is
- * here, `persist` saves nothing and `reset` stops the sequence instead.
- */
-export const engaged: WeakMap<ShadowRoot, () => void> = new WeakMap();
+/** What `live()` lends the panel's own functions, by shadow root (a panel and its folders share one). */
+export interface Hooks {
+  /** Whether a journey is playing or paused, so Reset has something to stop. */
+  playing(): boolean;
+  /** Ends the journey where it is, as an interruption. */
+  interrupt(): void;
+  /** The text Copy all puts on the clipboard. */
+  copy(): string;
+}
+export const hooks: WeakMap<ShadowRoot, Hooks> = new WeakMap();
 
 export const copy = (v: unknown): unknown => (v && typeof v === 'object' ? { ...v } : v);
 export const changed = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.start));
 /** Whether `e` differs from where `reset` would put it. */
-export const moved = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.base));
+export const moved = (e: Entry): boolean => !Object.is(e.snap(e.read()), e.snap(e.home));
 
 /** Writes `value`, changing a color object in place, as a user edit or silently. */
 export function load(e: Entry, value: unknown, user: boolean): void {
@@ -88,18 +92,13 @@ export function values(
 
 /**
  * Puts every control back to the value it was created with, or to the value the chosen scene
- * gave it, firing callbacks as a user edit. While a sequence is engaged in the panel, it stops
- * the sequence instead, which puts back the values from before it engaged.
+ * gave it, firing callbacks as a user edit. A playing journey ends first, where it is.
  */
 export function reset(container: Container): void {
   const section = internals(container);
-  const stop = engaged.get(section.root);
-  if (stop) {
-    stop();
-    return;
-  }
+  hooks.get(section.root)?.interrupt();
   for (const entry of walk(section).values()) {
-    if (moved(entry)) load(entry, copy(entry.base), true);
+    if (moved(entry)) load(entry, copy(entry.home), true);
   }
 }
 
@@ -111,38 +110,48 @@ export interface PersistOptions {
 }
 
 /**
- * Restores saved values into the controls inside `container` (without callbacks), then saves
- * `changes(container)` after every committed edit. Call it after adding the controls. While a
- * sequence is engaged in the panel, nothing is saved, so playback values never reach storage.
+ * Restores saved values into the controls inside `container` (without callbacks), then saves the
+ * value of each control the user commits: an edit's finish, a scene click (every value the scene
+ * sets) or Reset. Values set from code, by a journey, or by `set()` are never saved. Call it
+ * after adding the controls, and after `live()`. In a panel built with `hidden`, it does nothing.
  * Returns a function that stops saving.
  */
 export function persist(container: Container, options: PersistOptions): () => void {
   const section = internals(container);
+  if (hiddenRoots.has(section.root)) return () => {};
   const storage = options.storage ?? localStorage;
+  const stored: Record<string, unknown> = {};
   let saved: unknown = null;
   try {
     saved = JSON.parse(storage.getItem(options.key) ?? 'null');
   } catch {
     // Unreadable data is ignored and overwritten on the next save.
   }
+  const paths = walk(section);
   if (saved && typeof saved === 'object') {
     const values = saved as Record<string, unknown>;
-    for (const [path, entry] of walk(section)) {
+    for (const [path, entry] of paths) {
       if (Object.hasOwn(values, path) && accepts(entry, values[path])) {
         load(entry, values[path], false);
+        stored[path] = copy(entry.read());
       }
     }
   }
+  // Sections that show the values (scene marks, Reset buttons) see the restored ones.
+  container.refresh();
   // One save per task: `reset` commits every control, which would otherwise save each time.
   let queued = false;
-  return onFinishChange(container, () => {
+  return onFinishChange(container, (_value, path) => {
+    const entry = paths.get(path) ?? walk(section).get(path);
+    if (!entry) return;
+    if (Object.is(entry.snap(entry.read()), entry.snap(entry.start))) delete stored[path];
+    else stored[path] = copy(entry.read());
     if (queued) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
-      if (engaged.has(section.root)) return;
       try {
-        storage.setItem(options.key, JSON.stringify(changes(container)));
+        storage.setItem(options.key, JSON.stringify(stored));
       } catch (error) {
         report(error);
       }

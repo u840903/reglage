@@ -2,19 +2,23 @@ import { report } from './control.js';
 import { installKeyIsolation } from './isolation.js';
 import { adopt, BASE_CSS } from './styles.js';
 import type { Child, FinishListener, Panel, PanelOptions } from './types.js';
-import { setInternals } from './types.js';
+import { hiddenRoots, setInternals } from './types.js';
 
-/** Builds the `<details>` body shared by panels and folders. */
+/**
+ * Builds the `<details>` body shared by panels and folders, open by default. Without `header`
+ * (false) it is always open and its summary is hidden: a `<details>` with none would show the
+ * browser's own.
+ */
 export function createSection(
   className: string,
   title: string,
-  open: boolean,
-  icon?: Element,
+  { open = true, icon, header }: { open?: boolean; icon?: Element; header?: boolean },
 ): { details: HTMLDetailsElement; body: HTMLDivElement } {
   const details = document.createElement('details');
   details.className = className;
-  details.open = open;
   const summary = document.createElement('summary');
+  summary.hidden = header === false;
+  details.open = open || summary.hidden;
   const name = document.createElement('span');
   name.textContent = title;
   if (icon) summary.append(icon);
@@ -45,13 +49,12 @@ export function panel(options: PanelOptions = {}): Panel {
   const controller = new AbortController();
   const { signal } = controller;
   const children = new Set<Child>();
-  const { details, body } = createSection(
-    'rg-panel',
-    options.title ?? 'Controls',
-    options.open ?? true,
-    options.icon,
-  );
+  const { details, body } = createSection('rg-panel', options.title ?? 'Controls', options);
   root.append(details);
+  if (options.hidden) {
+    host.hidden = true;
+    hiddenRoots.add(root);
+  }
 
   if (!options.container) {
     // The host scrolls, not the panel, so the scrollbar sits in the host's right padding,

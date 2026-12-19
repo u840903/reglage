@@ -2,7 +2,7 @@ import { report } from '../core/control.js';
 import { adopt } from '../core/styles.js';
 import type { Child, Container, Panel } from '../core/types.js';
 import { internals, sectionOf } from '../core/types.js';
-import { engaged, moved, onFinishChange, reset, values, walk } from './state.js';
+import { hooks, moved, onFinishChange, reset, values, walk } from './state.js';
 
 const CSS = `/*rg:actions*/.rg-undo{flex:none;height:20px;padding:0 6px;border:0;border-radius:4px;background:0 0;color:var(--mu);font-size:10.5px;font-weight:500;cursor:pointer;transition:color .15s,background .15s}
 .rg-undo:hover:not(:disabled){color:var(--fg);background:var(--f)}
@@ -38,9 +38,9 @@ function sections(owner: Container, prefix = '', out: [Container, string][] = []
 /**
  * Adds copy and reset buttons to the header of the panel and of every section that holds
  * values. Copy puts all of that section's values on the clipboard as JSON (the panel's keyed by
- * full path, a section's by path within it). Reset puts them back to where they started, or to
- * the chosen scene, and is disabled while nothing it covers has moved from there, unless a
- * sequence is engaged: then it stops the sequence.
+ * full path, a section's by path within it); with `live()`, the panel's Copy groups them by
+ * where they belong instead. Reset puts them back to where they started, or to the chosen
+ * scene, and is disabled while nothing it covers has moved from there and no journey plays.
  */
 export function actions(panel: Panel): Actions {
   const section = internals(panel);
@@ -51,10 +51,12 @@ export function actions(panel: Panel): Actions {
   // Set while a reset commits its values, so their finish events don't each refresh.
   let resetting = false;
 
-  /** Copies `data` as JSON, then calls `show(true)` and, 1.2 s later, `show(false)`. */
+  /** Copies `data` (text, or anything else as JSON), then calls `show(true)` and, 1.2 s later, `show(false)`. */
   const toClipboard = async (data: unknown, show: (done: boolean) => void): Promise<number> => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+      await navigator.clipboard.writeText(
+        typeof data === 'string' ? data : JSON.stringify(data, null, 2),
+      );
       show(true);
       return window.setTimeout(() => show(false), 1200);
     } catch (error) {
@@ -66,14 +68,14 @@ export function actions(panel: Panel): Actions {
   const update = (): void => {
     // One walk of the panel; each section looks for a moved path under its prefix.
     const movedPaths = [...walk(section)].filter(([, e]) => moved(e)).map(([path]) => path);
-    const playing = engaged.has(root);
+    const playing = hooks.get(root)?.playing() ?? false;
     for (const [owner, prefix] of sections(panel)) {
       let buttons = added.get(owner);
       if (!buttons) {
         const sec = internals(owner);
         if (walk(sec).size === 0) continue;
         const all = owner === panel;
-        const summary = sec.body.parentElement!.querySelector(':scope>summary') as HTMLElement;
+        const summary = sec.body.parentElement?.querySelector(':scope>summary') as HTMLElement;
         const button = (text: string, title: string, run: () => void): HTMLButtonElement => {
           const el = document.createElement('button');
           el.type = 'button';
@@ -97,7 +99,8 @@ export function actions(panel: Panel): Actions {
         const b: SectionButtons = {
           copy: button(COPY, all ? 'Copy all values' : `Copy values in ${sec.name}`, async () => {
             clearTimeout(timer);
-            timer = await toClipboard(values(owner), (done) => {
+            const live = all ? hooks.get(root) : undefined;
+            timer = await toClipboard(live ? live.copy() : values(owner), (done) => {
               b.copy.textContent = done ? DONE : COPY;
               b.copy.classList.toggle('rg-done', done);
             });
@@ -115,7 +118,7 @@ export function actions(panel: Panel): Actions {
         buttons = b;
         added.set(owner, b);
       }
-      // While a sequence is engaged, Reset is the way out of it, so it stays enabled.
+      // While a journey plays, Reset is a way out of it, so it stays enabled.
       buttons.reset.disabled = !playing && !movedPaths.some((p) => p.startsWith(prefix));
     }
   };

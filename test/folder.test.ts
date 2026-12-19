@@ -34,6 +34,29 @@ describe('folder', () => {
     expect(folder(p, 'Plain').element.querySelector('svg')).toBeNull();
   });
 
+  test('header: false: no title bar, always open, contents in the same inset', () => {
+    const p = makePanel();
+    const plain = folder(p, 'Plain');
+    const bare = folder(p, 'Bare', { header: false, open: false });
+    number(plain, { v: 1 }, 'v');
+    number(bare, { v: 1 }, 'v');
+    expect(bare.element.open).toBe(true);
+    const summary = q(bare.element, 'summary');
+    expect(getComputedStyle(summary).display).toBe('none');
+    expect(summary.getBoundingClientRect().height).toBe(0);
+    const inset = (f: typeof plain) => {
+      const body = q(f.element, '.rg-children');
+      const box = body.getBoundingClientRect();
+      const { marginLeft, paddingTop, backgroundColor } = getComputedStyle(body);
+      return [box.left, box.width, marginLeft, paddingTop, backgroundColor];
+    };
+    expect(inset(bare)).toEqual(inset(plain));
+    // the contents start at the top of the section
+    expect(q(bare.element, '.rg-children').getBoundingClientRect().top).toBe(
+      bare.element.getBoundingClientRect().top,
+    );
+  });
+
   test('folders are open by default, and open(false) collapses them', () => {
     const p = makePanel();
     const f = folder(p, 'F');
